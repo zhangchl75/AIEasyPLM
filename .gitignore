@@ -1,0 +1,5 @@
+# MySQL auth config
+.mysql_auth.cnf
+
+# Backend database config (contains password)
+**/dbconfig.json

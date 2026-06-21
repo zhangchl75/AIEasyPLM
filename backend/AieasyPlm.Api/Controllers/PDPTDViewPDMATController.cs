@@ -1,0 +1,72 @@
+using AieasyPlm.Domain.Entities;
+using AieasyPlm.Repository;
+using AieasyPlm.Service.Dtos;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using System.Data;
+
+namespace AieasyPlm.Api.Controllers;
+
+[ApiController][Route("api/[controller]")][Authorize]
+public class PDPTDViewPDMATController : ControllerBase
+{
+    private readonly PlmDbContext _ctx;
+    public PDPTDViewPDMATController(PlmDbContext ctx) => _ctx = ctx;
+
+    [HttpGet]
+    public async Task<ApiResponse<object>> GetPaged(
+        [FromQuery] int page=1,[FromQuery] int pageSize=9999,
+        [FromQuery] int? pdmatId=null,[FromQuery] string? pdmatVersion=null,
+        [FromQuery] int? pddflId=null,[FromQuery] int? pdmveId=null)
+    {
+        var q = _ctx.PDPTDViewForPDMAT.AsQueryable();
+        if(pdmatId.HasValue) q = q.Where(x => x.PDMATId == pdmatId.Value);
+        if(!string.IsNullOrEmpty(pdmatVersion)) q = q.Where(x => x.PDMATVersion == pdmatVersion);
+        if(pddflId.HasValue) q = q.Where(x => x.PDDFLId == pddflId.Value);
+        if(pdmveId.HasValue) q = q.Where(x => x.PDMVEId == pdmveId.Value);
+        var total = await q.CountAsync();
+        var items = await q.OrderByDescending(x => x.Id)
+            .Skip((page-1)*pageSize).Take(pageSize).ToListAsync();
+        return ApiResponse<object>.Ok(new{items,total,page,pageSize});
+    }
+
+    [HttpGet("table-config")][AllowAnonymous]
+    public async Task<ApiResponse<object>> GetTableConfig()
+    {
+        await ImportColumnsFromSchema("pdptdviewforpdmat");
+        var cols = await _ctx.ACLN.Where(a => a.tablename == "pdptdviewforpdmat")
+            .OrderBy(a => a.displayindex)
+            .Select(a => new { a.ID,a.columnname,a.chname,a.isvisable,a.displayindex,a.colwidth,a.isfix,a.isreadonly })
+            .ToListAsync();
+        return ApiResponse<object>.Ok(new{ columns = cols });
+    }
+
+    private async Task ImportColumnsFromSchema(string tableName)
+    {
+        var existingIds = new HashSet<string>(await _ctx.ACLN.Where(a => a.tablename == tableName).Select(a => a.ID).ToListAsync());
+        int maxIdx = await _ctx.ACLN.Where(a => a.tablename == tableName).MaxAsync(a => (int?)a.displayindex) ?? 0;
+        var conn = _ctx.Database.GetDbConnection();
+        if(conn.State == ConnectionState.Open) await conn.CloseAsync();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT COLUMN_NAME,DATA_TYPE,COLUMN_COMMENT FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA='AIPLM' AND TABLE_NAME=@t ORDER BY ORDINAL_POSITION";
+        var p = cmd.CreateParameter(); p.ParameterName = "@t"; p.Value = tableName; cmd.Parameters.Add(p);
+        if(conn.State != ConnectionState.Open) await conn.OpenAsync();
+        using var setNames = conn.CreateCommand(); setNames.CommandText = "SET NAMES utf8mb4"; await setNames.ExecuteNonQueryAsync();
+        using var reader = await cmd.ExecuteReaderAsync();
+        int idx = maxIdx + 1, added = 0;
+        while(await reader.ReadAsync())
+        {
+            var colName = reader.GetString(0);
+            var id = $"{tableName} {colName}";
+            if(existingIds.Contains(id)) continue;
+            var dataType = reader.GetString(1);
+            var comment = reader.IsDBNull(2) ? "" : reader.GetString(2);
+            _ctx.ACLN.Add(new ACLN{ ID=id,tablename=tableName,columnname=colName,chname=string.IsNullOrEmpty(comment)?colName:comment,
+                displayindex=idx,isvisable=true,isfix=false,isreadonly=colName.Equals("Id",StringComparison.OrdinalIgnoreCase),
+                colwidth=dataType.Contains("text")||dataType.Contains("varchar")?200:120,RuleDisplay=false,RuleNo=null,IsNeed=false,IsKey=false });
+            idx++; added++;
+        }
+        reader.Close(); if(added > 0) await _ctx.SaveChangesAsync();
+    }
+}

@@ -1,0 +1,22 @@
+-- PDDIROBJVIEW 列中文名翻译
+-- 参照已有表（PDDIR等）同名字段翻译 + 英文含义翻译
+
+UPDATE AIPLM.ACLN SET chname = 'ID'        WHERE ID = 'PDDIROBJVIEW Id';
+UPDATE AIPLM.ACLN SET chname = '目录ID'    WHERE ID = 'PDDIROBJVIEW PDDIRId';
+UPDATE AIPLM.ACLN SET chname = '对象类型'  WHERE ID = 'PDDIROBJVIEW ObjectClass';
+UPDATE AIPLM.ACLN SET chname = '对象ID'    WHERE ID = 'PDDIROBJVIEW ObjectId';
+UPDATE AIPLM.ACLN SET chname = '对象版本'  WHERE ID = 'PDDIROBJVIEW ObjectVersion';
+UPDATE AIPLM.ACLN SET chname = '行号'      WHERE ID = 'PDDIROBJVIEW LinesNo';
+UPDATE AIPLM.ACLN SET chname = '备注'      WHERE ID = 'PDDIROBJVIEW Remark';
+UPDATE AIPLM.ACLN SET chname = '对象编码'  WHERE ID = 'PDDIROBJVIEW ObjectCode';
+UPDATE AIPLM.ACLN SET chname = '对象名称'  WHERE ID = 'PDDIROBJVIEW ObjectName';
+UPDATE AIPLM.ACLN SET chname = '对象分类'  WHERE ID = 'PDDIROBJVIEW ObjectType';
+UPDATE AIPLM.ACLN SET chname = '存放位置'  WHERE ID = 'PDDIROBJVIEW ObjectDirCode';
+UPDATE AIPLM.ACLN SET chname = '所有人'    WHERE ID = 'PDDIROBJVIEW Owner';
+UPDATE AIPLM.ACLN SET chname = '最新版本'  WHERE ID = 'PDDIROBJVIEW LastVersion';
+UPDATE AIPLM.ACLN SET chname = '创建日期'  WHERE ID = 'PDDIROBJVIEW CreateDate';
+UPDATE AIPLM.ACLN SET chname = '创建人'    WHERE ID = 'PDDIROBJVIEW Creator';
+UPDATE AIPLM.ACLN SET chname = '更新日期'  WHERE ID = 'PDDIROBJVIEW UpdateDate';
+UPDATE AIPLM.ACLN SET chname = '更新人'    WHERE ID = 'PDDIROBJVIEW Updator';
+UPDATE AIPLM.ACLN SET chname = '检出状态'  WHERE ID = 'PDDIROBJVIEW CheckoutStatus';
+UPDATE AIPLM.ACLN SET chname = '对象备注'  WHERE ID = 'PDDIROBJVIEW ObjectRemark';

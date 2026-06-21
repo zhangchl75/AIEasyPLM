@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="AieasyPlm.Api/AieasyPlm.Api.csproj" />
+  <Project Path="AieasyPlm.Domain/AieasyPlm.Domain.csproj" />
+  <Project Path="AieasyPlm.Infrastructure/AieasyPlm.Infrastructure.csproj" />
+  <Project Path="AieasyPlm.Repository/AieasyPlm.Repository.csproj" />
+  <Project Path="AieasyPlm.Service/AieasyPlm.Service.csproj" />
+</Solution>
