@@ -1,0 +1,21 @@
+-- PSND 发放单主表 ACLN 列配置
+INSERT INTO `ACLN` (`ID`, `tablename`, `columnname`, `chname`, `isvisable`, `displayindex`, `colwidth`, `isfix`, `isreadonly`, `RuleNo`, `RuleDisplay`, `ResultDisplay`, `IsNeed`, `IsNotNull`, `IsKey`, `IsHead`, `IsSum`, `IsChange`, `DefaultValue`) VALUES
+('PSND SendCode', 'PSND', 'SendCode', '发放单号', 1, 1, 140, 0, 0, NULL, 1, 1, 1, 1, NULL, 0, 0, 0, NULL),
+('PSND SendName', 'PSND', 'SendName', '发放名称', 1, 2, 200, 0, 0, NULL, 1, 1, 1, 1, NULL, 0, 0, 0, NULL),
+('PSND SendDesc', 'PSND', 'SendDesc', '发放说明', 1, 3, 200, 0, 0, NULL, 1, 1, 0, 0, NULL, 0, 0, 0, NULL),
+('PSND ObjectCode', 'PSND', 'ObjectCode', '对象编码', 0, 4, 120, 0, 0, NULL, 1, 1, 0, 0, NULL, 0, 0, 0, NULL),
+('PSND ProductionCode', 'PSND', 'ProductionCode', '产品编号', 0, 5, 120, 0, 0, NULL, 1, 1, 0, 0, NULL, 0, 0, 0, NULL),
+('PSND TaskCode', 'PSND', 'TaskCode', '任务编号', 0, 6, 120, 0, 0, NULL, 1, 1, 0, 0, NULL, 0, 0, 0, NULL),
+('PSND Sender', 'PSND', 'Sender', '发放人', 1, 7, 100, 0, 0, NULL, 1, 1, 0, 0, NULL, 0, 0, 0, NULL),
+('PSND SendDate', 'PSND', 'SendDate', '发放时间', 1, 8, 140, 0, 0, NULL, 1, 1, 0, 0, NULL, 0, 0, 0, NULL),
+('PSND Receiver', 'PSND', 'Receiver', '接收人', 1, 9, 100, 0, 0, NULL, 1, 1, 0, 0, NULL, 0, 0, 0, NULL),
+('PSND ReceiveDepart', 'PSND', 'ReceiveDepart', '接收部门', 1, 10, 120, 0, 0, NULL, 1, 1, 0, 0, NULL, 0, 0, 0, NULL),
+('PSND ReceiveDate', 'PSND', 'ReceiveDate', '签收时间', 0, 11, 140, 0, 1, NULL, 1, 1, 0, 0, NULL, 0, 0, 0, NULL),
+('PSND Indate', 'PSND', 'Indate', '入库时间', 0, 12, 140, 0, 0, NULL, 1, 1, 0, 0, NULL, 0, 0, 0, NULL),
+('PSND FlowCode', 'PSND', 'FlowCode', '流程编码', 0, 13, 120, 0, 1, NULL, 1, 1, 0, 0, NULL, 0, 0, 0, NULL),
+('PSND State', 'PSND', 'State', '单据状态', 1, 14, 100, 0, 1, NULL, 1, 1, 0, 0, NULL, 0, 0, 0, NULL),
+('PSND DirCode', 'PSND', 'DirCode', '存放位置', 0, 15, 120, 0, 0, NULL, 1, 1, 0, 0, NULL, 0, 0, 0, NULL),
+('PSND SendLevel', 'PSND', 'SendLevel', '发放级别', 1, 16, 120, 0, 0, NULL, 1, 1, 0, 0, NULL, 0, 0, 0, NULL),
+('PSND Creator', 'PSND', 'Creator', '创建人', 1, 17, 100, 0, 1, NULL, 1, 1, 0, 0, NULL, 0, 0, 0, NULL),
+('PSND CreateDate', 'PSND', 'CreateDate', '创建时间', 1, 18, 140, 0, 1, NULL, 1, 1, 0, 0, NULL, 0, 0, 0, NULL),
+('PSND Remark', 'PSND', 'Remark', '备注', 0, 19, 200, 0, 0, NULL, 1, 1, 0, 0, NULL, 0, 0, 0, NULL);

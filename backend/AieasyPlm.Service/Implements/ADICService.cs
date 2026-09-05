@@ -22,7 +22,7 @@ public class ADICService : IADICService
 
     public async Task<PagedResult<AdicDto>> GetPagedAsync(int page, int pageSize, string? dicClass = null, string? keyword = null)
     {
-        var (items, total) = await _repo.GetPagedAsync(page, pageSize,
+        var (items, total) = await _repo.GetPagedOrderedAsync(page, pageSize,
             d => (string.IsNullOrEmpty(dicClass) || d.DicClass == dicClass)
               && (string.IsNullOrEmpty(keyword) || (d.DicName != null && d.DicName.Contains(keyword))
                 || d.DicCode.Contains(keyword) || (d.DicClassName != null && d.DicClassName.Contains(keyword))));
@@ -48,6 +48,12 @@ public class ADICService : IADICService
 
     public async Task<AdicDto> CreateAsync(AdicDto dto)
     {
+        // 行号自动填入：同分类下最大行号 + 1
+        if (string.IsNullOrEmpty(dto.LinesNo) && !string.IsNullOrEmpty(dto.DicClass))
+        {
+            var maxLine = await _repo.GetMaxLinesNoAsync(dto.DicClass);
+            dto.LinesNo = (maxLine + 1).ToString();
+        }
         var entity = _mapper.Map<ADIC>(dto);
         await _repo.AddAsync(entity);
         await _repo.SaveChangesAsync();

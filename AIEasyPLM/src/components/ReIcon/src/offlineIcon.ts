@@ -9,6 +9,7 @@ import EpGoods from "~icons/ep/goods?raw";
 import EpNotebook from "~icons/ep/notebook?raw";
 import EpCollection from "~icons/ep/collection?raw";
 import EpSetting from "~icons/ep/setting?raw";
+import EpEdit from "~icons/ep/edit?raw";
 
 // https://icon-sets.iconify.design/ri/?keyword=ri
 import RiSearchLine from "~icons/ri/search-line?raw";
@@ -22,6 +23,7 @@ const icons = [
   ["ep/notebook", EpNotebook],
   ["ep/collection", EpCollection],
   ["ep/setting", EpSetting],
+  ["ep/edit", EpEdit],
   // Remix Icon
   ["ri/search-line", RiSearchLine],
   ["ri/information-line", RiInformationLine]

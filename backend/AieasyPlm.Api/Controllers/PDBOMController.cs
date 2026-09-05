@@ -53,6 +53,62 @@ public class PDBOMController : ControllerBase
         return e == null ? ApiResponse<PDBOM>.Fail("Not found", 404) : ApiResponse<PDBOM>.Ok(e);
     }
 
+    /// <summary>批量导入 BOM 结构（递归）</summary>
+    [HttpPost("import-tree")]
+    public async Task<ApiResponse<object>> ImportTree([FromBody] BomImportRequestDto dto)
+    {
+        var userName = User.FindFirst("Account")?.Value ?? "";
+        var count = 0;
+        // 1. 插入根节点
+        var root = new PDBOM
+        {
+            ObjectClass = dto.ObjectClass,
+            ObjectId = dto.ObjectId,
+            ObjectVersion = dto.ObjectVersion,
+            Quantity = 1,
+            Creator = userName,
+            CreateDate = DateTime.Now
+        };
+        _ctx.PDBOM.Add(root);
+        await _ctx.SaveChangesAsync();
+        count++;
+
+        // 2. 递归插入子节点
+        foreach (var child in dto.Children)
+            count += await ImportNodeRecursive(child, root.Id, userName);
+
+        await _ctx.SaveChangesAsync();
+        return ApiResponse<object>.Ok(new { count });
+    }
+
+    private async Task<int> ImportNodeRecursive(BomImportNodeDto node, int parentId, string userName)
+    {
+        // 检查重复：同一父节点下，相同 ObjectId + ObjectClass + ObjectVersion
+        var exists = await _ctx.PDBOM.AnyAsync(x =>
+            x.PId == parentId && x.ObjectId == node.ObjectId
+            && x.ObjectClass == node.ObjectClass && x.ObjectVersion == node.ObjectVersion);
+        if (exists) return 0;
+
+        var bom = new PDBOM
+        {
+            PId = parentId,
+            ObjectClass = node.ObjectClass,
+            ObjectId = node.ObjectId,
+            ObjectVersion = node.ObjectVersion,
+            Quantity = node.Quantity,
+            RelativePath = node.RelativePath,
+            Creator = userName,
+            CreateDate = DateTime.Now
+        };
+        _ctx.PDBOM.Add(bom);
+        await _ctx.SaveChangesAsync();
+
+        var count = 1;
+        foreach (var child in node.Children)
+            count += await ImportNodeRecursive(child, bom.Id, userName);
+        return count;
+    }
+
     [HttpPost]
     public async Task<ApiResponse<PDBOM>> Create([FromBody] PDBOM dto)
     {

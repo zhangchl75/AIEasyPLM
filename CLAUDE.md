@@ -36,7 +36,7 @@ dotnet test                                   # Test (no test project yet)
 
 | Layer | Technology |
 |-------|------------|
-| Backend | .NET 8 WebAPI + EF Core (Pomelo MySQL) + AutoMapper 12 |
+| Backend | .NET 8 WebAPI + EF Core (Npgsql PostgreSQL) + AutoMapper 12 |
 | Frontend | Vue 3.5 + Vite 7 + Element Plus 2.11 + TypeScript (strict: false) |
 | State | Pinia 3 |
 | Auth | JWT (HmacSha256, 2h expiry) |
@@ -71,6 +71,8 @@ AIEasyPLM/
 │   ├── AieasyPlm.Infrastructure/ # JwtHelper (singleton)
 │   ├── AieasyPlm.Repository/   # PlmDbContext + BaseRepository<T> + 3 typed repos
 │   └── AieasyPlm.Service/      # DTOs + AutoMapper profile + 3 service implementations
+├── SwAddIn/                # SolidWorks add-in (.NET Framework 4.8 + xCAD.NET + WPF)
+│   └── AieasyPlm.SwAddin/  #   Shares backend; see its own CLAUDE.md for details
 ├── sql/                    # Database SQL scripts
 ├── IMG/                    # Reference screenshots/images
 ├── PLMre.txt               # Legacy PLM requirement doc
@@ -100,7 +102,7 @@ The remaining **~25 entities** inject `PlmDbContext` directly in controllers and
 
 ### Program.cs Key Configuration
 
-- **DB**: `dbconfig.json` loaded via `AddJsonFile` — keeps MySQL password out of `appsettings.json`
+- **DB**: `dbconfig.json` loaded via `AddJsonFile` — keeps PostgreSQL password out of `appsettings.json`. `Npgsql.EnableLegacyTimestampBehavior` switch is ON (DB date columns are `timestamp without time zone`; `DateTime.Now` maps directly, no UTC Kind enforcement)
 - **JWT**: Symmetric key from `appsettings.json` (`Jwt:Key`), `JwtHelper` registered as singleton
 - **AutoMapper**: Profile at `AieasyPlm.Service/Mapper/AutoMapperProfile.cs`
 - **CORS**: "AllowVue" policy — localhost/127.0.0.1 with any header/method
@@ -123,7 +125,7 @@ All controllers return `ApiResponse<T>` envelope:
 
 Every list-page controller exposes `GET /api/{controller}/table-config`. This endpoint queries the `ACLN` table for columns where `tablename = '{TableName}'`, returning `TableConfigDto { TableName, Columns: ColumnConfigDto[] }`. The frontend uses this to dynamically render columns, edit forms, and validation rules.
 
-Several controllers also include a private `ImportColumnsFromSchema()` method that reads MySQL `INFORMATION_SCHEMA.COLUMNS` and auto-populates missing columns into ACLN. This is called on every `table-config` request. **This method is duplicated across 4 controllers** — if modifying it, update all copies.
+Several controllers also include a private `ImportColumnsFromSchema()` method that reads PostgreSQL `information_schema.columns` (using `col_description()` for column comments, `table_schema='public'`, `table_name=LOWER(...)`) and auto-populates missing columns into ACLN. This is called on every `table-config` request. **This method is duplicated across many controllers** — if modifying it, update all copies.
 
 ### REST API Conventions
 
@@ -270,7 +272,7 @@ Part creation (`PDMAT + PDMVE + PDPTD`) follows the same transactional pattern. 
 
 | File | Location | Purpose |
 |------|----------|---------|
-| `dbconfig.json` | `backend/AieasyPlm.Api/` | MySQL connection string (gitignored) |
+| `dbconfig.json` | `backend/AieasyPlm.Api/` | PostgreSQL connection string (gitignored) |
 | `work_config.json` | `backend/AieasyPlm.Api/bin/` | Workspace root path, managed at runtime |
 | `appsettings.json` | `backend/AieasyPlm.Api/` | JWT key/issuer/audience, logging |
 | `.env.development` | `AIEasyPLM/` | Vite port, API base URL, app title |
@@ -287,4 +289,6 @@ Part creation (`PDMAT + PDMVE + PDPTD`) follows the same transactional pattern. 
 - **Initial version**: Documents and parts always start at `"A1.0"`
 - **No password hashing**: `AuthService` compares passwords in plain text (acknowledged as TODO)
 - **No test project**: Test infrastructure not yet set up
-- **Raw ADO.NET**: `ACLNController.ImportColumnsFromSchema` uses raw `MySqlConnection` to query `INFORMATION_SCHEMA`
+- **Raw ADO.NET**: `ACLNController` and view controllers use the EF Core `DbConnection` to query PostgreSQL `information_schema.columns`
+- **PostgreSQL identifier casing**: physical table names are all lowercase (globally lowercased in `PlmDbContext.OnModelCreating`); column names keep original mixed case and are quoted. Raw SQL must double-quote mixed-case column names (e.g. `"CreateDate"`) and use lowercase/unquoted table names
+- **PostgreSQL migration fix scripts**: `sql/pg_fix_identity.sql` (rebuild identity on int PKs — MySQL AUTO_INCREMENT was not converted), `sql/pg_fix_acln_null.sql` (repair NULL `tablename` rows in ACLN), `sql/pg_fix_reindex.sql` (REINDEX + VACUUM ANALYZE)

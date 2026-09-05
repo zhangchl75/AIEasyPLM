@@ -1,0 +1,254 @@
+<Window x:Class="AieasyPlm.SwAddin.Views.DrawingToolWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="工程图工具" Width="520" Height="560"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="CanResize" MinWidth="480" MinHeight="460"
+        Topmost="True">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+    <TabControl Grid.Row="0" Margin="8">
+        <!-- ========== Tab 1: 标注编辑 ========== -->
+        <TabItem Header="标注编辑">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="8">
+                    <!-- 标注文字 -->
+                    <GroupBox Header="标注文字" Padding="8" Margin="0,0,0,10">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                <TextBlock Text="前缀：" Width="50" VerticalAlignment="Center" FontSize="12"/>
+                                <TextBox x:Name="txtDimPrefix" Width="120" Height="24" FontSize="12"
+                                         VerticalContentAlignment="Center" Text=""/>
+                                <TextBlock Text="后缀：" Width="50" VerticalAlignment="Center" FontSize="12" Margin="12,0,0,0"/>
+                                <TextBox x:Name="txtDimSuffix" Width="120" Height="24" FontSize="12"
+                                         VerticalContentAlignment="Center" Text=""/>
+                            </StackPanel>
+                            <TextBlock Text="选择标注后，设置前/后缀文字（如 ∅、M、H7 等）" FontSize="11"
+                                       Foreground="#888" Margin="0,4,0,0"/>
+                            <Button x:Name="btnEditDimText" Content="✏ 应用到选中标注" Width="140" Height="28"
+                                    FontSize="12" Margin="0,8,0,0"
+                                    Background="#2563EB" Foreground="White" BorderThickness="0"
+                                    Click="OnEditDimensionText"/>
+                        </StackPanel>
+                    </GroupBox>
+
+                    <!-- 公差 -->
+                    <GroupBox Header="公差" Padding="8">
+                        <StackPanel>
+                            <WrapPanel Margin="0,0,0,6">
+                                <RadioButton x:Name="rbSymmetric" Content="对称" GroupName="Tolerance"
+                                             IsChecked="True" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,4"/>
+                                <RadioButton x:Name="rbBilateral" Content="双边界限" GroupName="Tolerance"
+                                             FontSize="12" VerticalAlignment="Center" Margin="0,0,10,4"/>
+                                <RadioButton x:Name="rbStandard" Content="标准公差" GroupName="Tolerance"
+                                             FontSize="12" VerticalAlignment="Center" Margin="0,0,10,4"/>
+                                <RadioButton x:Name="rbFits" Content="配合公差" GroupName="Tolerance"
+                                             FontSize="12" VerticalAlignment="Center"/>
+                            </WrapPanel>
+
+                            <!-- 对称公差 -->
+                            <StackPanel x:Name="pnlSymmetric" Orientation="Horizontal" Margin="0,4,0,0">
+                                <TextBlock Text="±" Width="20" VerticalAlignment="Center" FontSize="14" FontWeight="Bold"/>
+                                <TextBox x:Name="txtSymValue" Width="80" Height="24" FontSize="12"
+                                         VerticalContentAlignment="Center" Text="0.1"/>
+                                <TextBlock Text="mm" VerticalAlignment="Center" FontSize="11" Foreground="#888" Margin="4,0,0,0"/>
+                            </StackPanel>
+
+                            <!-- 双边界限 -->
+                            <StackPanel x:Name="pnlBilateral" Visibility="Collapsed" Margin="0,4,0,0">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                    <TextBlock Text="上偏差：" Width="55" VerticalAlignment="Center" FontSize="12"/>
+                                    <TextBox x:Name="txtMax" Width="80" Height="24" FontSize="12"
+                                             VerticalContentAlignment="Center" Text="0.05"/>
+                                    <TextBlock Text="mm" VerticalAlignment="Center" FontSize="11" Foreground="#888" Margin="4,0,0,0"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="下偏差：" Width="55" VerticalAlignment="Center" FontSize="12"/>
+                                    <TextBox x:Name="txtMin" Width="80" Height="24" FontSize="12"
+                                         VerticalContentAlignment="Center" Text="0.05"/>
+                                    <TextBlock Text="mm" VerticalAlignment="Center" FontSize="11" Foreground="#888" Margin="4,0,0,0"/>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- 标准公差：孔 + 轴分开 -->
+                            <StackPanel x:Name="pnlStandard" Visibility="Collapsed" Margin="0,4,0,0">
+                                <!-- 孔公差 -->
+                                <GroupBox Header="孔公差（大写）" Padding="6" Margin="0,0,0,6">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="公差带：" Width="55" VerticalAlignment="Center" FontSize="12"/>
+                                        <ComboBox x:Name="cobHoleGrade" Width="100" Height="24" FontSize="12"
+                                                  VerticalContentAlignment="Center"/>
+                                        <TextBlock Text="（H7、F8、N6…）" VerticalAlignment="Center" FontSize="11"
+                                                   Foreground="#888" Margin="8,0,0,0"/>
+                                    </StackPanel>
+                                </GroupBox>
+                                <!-- 轴公差 -->
+                                <GroupBox Header="轴公差（小写）" Padding="6">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="公差带：" Width="55" VerticalAlignment="Center" FontSize="12"/>
+                                        <ComboBox x:Name="cobShaftGrade" Width="100" Height="24" FontSize="12"
+                                                  VerticalContentAlignment="Center"/>
+                                        <TextBlock Text="（g6、h7、f7…）" VerticalAlignment="Center" FontSize="11"
+                                                   Foreground="#888" Margin="8,0,0,0"/>
+                                    </StackPanel>
+                                </GroupBox>
+                            </StackPanel>
+
+                            <!-- 配合公差 -->
+                            <StackPanel x:Name="pnlFits" Visibility="Collapsed" Margin="0,4,0,0">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                    <TextBlock Text="孔公差：" Width="55" VerticalAlignment="Center" FontSize="12"/>
+                                    <ComboBox x:Name="cobHole" Width="100" Height="24" FontSize="12" IsEditable="True"
+                                              VerticalContentAlignment="Center"/>
+                                    <TextBlock Text="轴公差：" Width="55" VerticalAlignment="Center" FontSize="12" Margin="12,0,0,0"/>
+                                    <ComboBox x:Name="cobAxle" Width="100" Height="24" FontSize="12" IsEditable="True"
+                                              VerticalContentAlignment="Center"/>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <Button x:Name="btnEditTolerance" Content="✏ 应用公差到选中标注" Width="160" Height="28"
+                                    FontSize="12" Margin="0,8,0,0"
+                                    Background="#7C3EDA" Foreground="White" BorderThickness="0"
+                                    Click="OnEditDimensionTolerance"/>
+                        </StackPanel>
+                    </GroupBox>
+                </StackPanel>
+            </ScrollViewer>
+        </TabItem>
+
+        <!-- ========== Tab 2: 粗糙度 ========== -->
+        <TabItem Header="粗糙度">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="8">
+                    <!-- 粗糙度类型 -->
+                    <GroupBox Header="粗糙度类型" Padding="8" Margin="0,0,0,10">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                <RadioButton x:Name="rbCut" Content="切削加工" GroupName="Surface"
+                                             IsChecked="True" FontSize="12" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                <RadioButton x:Name="rbNoCut" Content="不切削加工" GroupName="Surface"
+                                             FontSize="12" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                <RadioButton x:Name="rbRaw" Content="毛坯" GroupName="Surface"
+                                             FontSize="12" VerticalAlignment="Center"/>
+                            </StackPanel>
+
+                            <StackPanel Orientation="Horizontal" Margin="0,4,0,6">
+                                <TextBlock Text="粗糙度：" Width="60" VerticalAlignment="Center" FontSize="12"/>
+                                <ComboBox x:Name="cobSurface" Width="120" Height="24" FontSize="12" IsEditable="True"
+                                          VerticalContentAlignment="Center"/>
+                                <TextBlock Text="μm" VerticalAlignment="Center" FontSize="11"
+                                           Foreground="#888" Margin="4,0,0,0"/>
+                            </StackPanel>
+
+                            <TextBlock Text="先选择要标注的边线或面，再点击插入" FontSize="11"
+                                       Foreground="#888" Margin="0,2,0,0"/>
+                            <Button x:Name="btnInsertSurface" Content="📐 插入粗糙度符号" Width="150" Height="28"
+                                    FontSize="12" Margin="0,8,0,0"
+                                    Background="#059669" Foreground="White" BorderThickness="0"
+                                    Click="OnInsertSurfaceFinish"/>
+                        </StackPanel>
+                    </GroupBox>
+
+                    <!-- 粗糙度备注 -->
+                    <GroupBox Header="粗糙度备注" Padding="8">
+                        <StackPanel>
+                            <TextBlock Text="选择备注文字，在工作区单击放置符号" FontSize="11"
+                                       Foreground="#888" Margin="0,0,0,6"/>
+                            <ComboBox x:Name="cobSurfaceNotes" Width="300" Height="24" FontSize="12"
+                                      VerticalContentAlignment="Center" Margin="0,0,0,8"/>
+                            <Button x:Name="btnInsertSurfaceNote" Content="📐 在工作区放置" Width="150" Height="28"
+                                    FontSize="12"
+                                    Background="#059669" Foreground="White" BorderThickness="0"
+                                    Click="OnInsertSurfaceNote"/>
+                        </StackPanel>
+                    </GroupBox>
+                </StackPanel>
+            </ScrollViewer>
+        </TabItem>
+
+        <!-- ========== Tab 3: 标注 ========== -->
+        <TabItem Header="标注">
+            <StackPanel Margin="8">
+                <GroupBox Header="视图标注" Padding="8">
+                    <StackPanel>
+                        <TextBlock Text="选中工程视图后，自动标注该视图的轮廓尺寸" FontSize="11"
+                                   Foreground="#888" Margin="0,0,0,8"/>
+                        <Button x:Name="btnDimOutline" Content="📏 标注轮廓" Width="140" Height="32"
+                                FontSize="13"
+                                Background="#2563EB" Foreground="White" BorderThickness="0"
+                                Click="OnDimensionOutline"/>
+                        <TextBlock Text="使用SW自带模型项目自动标注视图尺寸" FontSize="11"
+                                   Foreground="#888" Margin="0,8,0,8"/>
+                        <Button x:Name="btnAutoDim" Content="🤖 自动标注" Width="140" Height="32"
+                                FontSize="13"
+                                Background="#7C3EDA" Foreground="White" BorderThickness="0"
+                                Click="OnAutoDimension"/>
+                    </StackPanel>
+                </GroupBox>
+            </StackPanel>
+        </TabItem>
+
+        <!-- ========== Tab 4: 技术要求 ========== -->
+        <TabItem Header="技术要求">
+            <Grid Margin="8">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- 编辑区域 -->
+                <StackPanel Grid.Row="0" Margin="0,0,0,8">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <TextBlock Text="分类：" Width="50" VerticalAlignment="Center" FontSize="12"/>
+                        <TextBox x:Name="txtTechTitle" Width="360" Height="24" FontSize="12"
+                                 VerticalContentAlignment="Center"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,4,0,4">
+                        <TextBlock Text="技术要求内容：" Margin="0,0,0,2" FontSize="12"/>
+                        <TextBox x:Name="txtTechContent" Height="80" FontSize="12"
+                                 TextWrapping="Wrap" AcceptsReturn="True"
+                                 VerticalScrollBarVisibility="Auto"
+                                 VerticalContentAlignment="Top"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                        <Button x:Name="btnTechSave" Content="💾 保存" Width="70" Height="28" FontSize="12"
+                                Margin="0,0,8,0" Click="OnTechSave"/>
+                        <Button x:Name="btnTechInsert" Content="📝 插入图纸" Width="90" Height="28" FontSize="12"
+                                Margin="0,0,8,0"
+                                Background="#2563EB" Foreground="White" BorderThickness="0"
+                                Click="OnTechInsert"/>
+                        <Button x:Name="btnTechDel" Content="🗑 删除" Width="70" Height="28" FontSize="12"
+                                Background="#EF4444" Foreground="White" BorderThickness="0"
+                                Click="OnTechDelete"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- 已有技术要求 — 树型目录（父节点=DicClass，子节点=条目） -->
+                <GroupBox Grid.Row="1" Header="已有技术要求（点击选择）" Padding="4">
+                    <TreeView x:Name="tvTechNotes" FontSize="12">
+                        <TreeView.ItemTemplate>
+                            <HierarchicalDataTemplate ItemsSource="{Binding Children}">
+                                <StackPanel Orientation="Horizontal" Margin="2">
+                                    <TextBlock Text="{Binding Icon}" FontSize="12" Margin="0,0,4,0"/>
+                                    <TextBlock Text="{Binding DisplayText}" FontSize="12"
+                                               FontWeight="{Binding FontWeight}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </HierarchicalDataTemplate>
+                        </TreeView.ItemTemplate>
+                    </TreeView>
+                </GroupBox>
+
+            </Grid>
+        </TabItem>
+    </TabControl>
+
+    <!-- 状态栏（公共区，所有页签可见） -->
+    <TextBlock Grid.Row="1" x:Name="txtStatus" Text="就绪" FontSize="11"
+               Foreground="#888" Margin="8,4,8,6"/>
+
+    </Grid>
+</Window>

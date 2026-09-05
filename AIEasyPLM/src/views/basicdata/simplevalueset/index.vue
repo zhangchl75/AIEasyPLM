@@ -1,0 +1,176 @@
+<template>
+  <div class="svs-management">
+    <el-card shadow="never" class="mb-4">
+      <el-form :inline="true">
+        <el-form-item label="值集分类">
+          <el-select v-model="filter.dicClass" clearable placeholder="全部分类" @change="handleSearch" style="width:200px">
+            <el-option v-for="c in dicClasses" :key="c" :label="c" :value="c" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="关键词">
+          <el-input v-model="filter.keyword" placeholder="名称/分类/备注" clearable @keyup.enter="handleSearch" style="width:180px" />
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" @click="handleSearch">查询</el-button>
+          <el-button @click="handleReset">重置</el-button>
+        </el-form-item>
+      </el-form>
+    </el-card>
+
+    <el-card shadow="never">
+      <div class="flex justify-between items-center mb-4">
+        <div class="text-lg font-medium">简单值集</div>
+        <div class="flex gap-2">
+          <el-button type="primary" @click="handleCreate">新增</el-button>
+          <el-button type="danger" :disabled="selectedRows.length===0" @click="handleBatchDelete">批量删除</el-button>
+          <el-button @click="showColumnSetting=true">列设置</el-button>
+        </div>
+      </div>
+      <el-table v-loading="loading" :data="tableData" border stripe @selection-change="handleSelectionChange">
+        <el-table-column type="selection" width="45" fixed="left" />
+        <el-table-column type="index" label="#" width="50" fixed="left" />
+        <el-table-column v-for="col in visibleColumns" :key="col.columnName" :prop="camelName(col.columnName)"
+          :label="col.chName" :min-width="col.colWidth||80" show-overflow-tooltip>
+          <template #default="{ row }">
+            <span>{{ row[camelName(col.columnName)] ?? '' }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="140" fixed="right">
+          <template #default="{ row }">
+            <el-button link type="primary" size="small" @click="handleEdit(row)">编辑</el-button>
+            <el-button link type="danger" size="small" @click="handleDelete(row)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+      <div class="mt-4 flex justify-end">
+        <el-pagination v-model:current-page="pagination.page" v-model:page-size="pagination.pageSize"
+          :page-sizes="[10,20,50,100]" :total="pagination.total"
+          layout="total,sizes,prev,pager,next,jumper" @size-change="handleSizeChange" @current-change="handlePageChange" />
+      </div>
+    </el-card>
+
+    <!-- Edit - ACLN-driven -->
+    <el-dialog v-model="dialogVisible" :title="isEdit?'编辑值集':'新增值集'" width="700px" @close="resetForm" @open="loadEditFields">
+      <el-form ref="formRef" :model="form" label-width="100px" class="edit-form-grid">
+        <template v-for="f in editFields" :key="f.columnname">
+          <el-form-item :label="f.chname" :prop="f.columnname" :rules="editRules(f)">
+            <el-input v-model="form[f.columnname]" :readonly="f.isreadonly" />
+          </el-form-item>
+        </template>
+      </el-form>
+      <template #footer>
+        <el-button @click="dialogVisible=false">取消</el-button>
+        <el-button type="primary" :loading="submitLoading" @click="handleSubmit">确定</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- Column Setting (shared component) -->
+    <ReColumnSetting v-model:visible="showColumnSetting" api-prefix="/api/ADICS" @changed="onColSettingChanged" />
+  </div>
+</template>
+
+<script setup lang="ts">
+defineOptions({ name: "DataSimpleValueSet" });
+import { ref, reactive, computed, onMounted } from "vue";
+import { ElMessage, ElMessageBox, type FormInstance } from "element-plus";
+import { camelName } from "@/utils/camelCase";
+import { getTableConfig as getAdicsTableConfig, getAdicsList, getAdicsClasses, createAdics, updateAdics, deleteAdics, type AdicsDto } from "@/api/adics";
+import ReColumnSetting from "@/components/ReColumnSetting/index.vue";
+
+// Column config
+const tableConfig = ref<any[]>([]);
+const allColumns = computed(() => [...tableConfig.value].sort((a,b)=>a.displayIndex-b.displayIndex));
+const visibleColumns = computed(() => allColumns.value.filter(c => c.isVisable));
+
+async function loadTableConfig() {
+  try {
+    const res = await getAdicsTableConfig();
+    if (res.code === 200) tableConfig.value = res.data.columns;
+  } catch { tableConfig.value = []; }
+}
+
+// Data
+const loading = ref(false);
+const tableData = ref<AdicsDto[]>([]);
+const selectedRows = ref<AdicsDto[]>([]);
+const dicClasses = ref<string[]>([]);
+const filter = reactive({ dicClass: "", keyword: "" });
+const PS_KEY = 'adics_pageSize'; const pagination = reactive({ page: 1, pageSize: Number(localStorage.getItem(PS_KEY)) || 20, total: 0 });
+function handleSelectionChange(rows: AdicsDto[]) { selectedRows.value = rows; }
+async function fetchData() {
+  loading.value = true;
+  try {
+    const res = await getAdicsList({ page: pagination.page, pageSize: pagination.pageSize, dicClass: filter.dicClass || undefined, keyword: filter.keyword || undefined });
+    if (res.code === 200) { tableData.value = res.data.items; pagination.total = res.data.total; }
+  } finally { loading.value = false; }
+}
+async function loadClasses() { const res = await getAdicsClasses(); if (res.code === 200) dicClasses.value = res.data; }
+function handleSearch() { pagination.page = 1; fetchData(); }
+function handlePageChange() { fetchData(); }
+function handleSizeChange() { pagination.page = 1; localStorage.setItem(PS_KEY, String(pagination.pageSize)); fetchData(); }
+function handleReset() { filter.dicClass = ""; filter.keyword = ""; handleSearch(); }
+
+// ACLN-driven Edit
+const dialogVisible = ref(false); const isEdit = ref(false); const submitLoading = ref(false);
+const formRef = ref<FormInstance>(); const editingId = ref(0);
+const initForm = (): any => ({ id: 0, dicName: "", dicClass: "", remark: "" });
+const form = reactive<any>(initForm());
+const editFields = ref<any[]>([]);
+
+function editRules(f: any) { return f.isNotNull ? [{ required: true, message: f.chname+'不能为空', trigger: 'blur' }] : []; }
+async function loadEditFields() {
+  const r = await getAdicsTableConfig();
+  if (r.code === 200) {
+    editFields.value = (r.data.columns||[]).sort((a:any,b:any)=>(a.displayIndex||0)-(b.displayIndex||0)).map((c:any)=>({
+      ...c, columnname: camelName(c.columnName), chname: c.chName, isreadonly: c.isReadonly, isNotNull: c.isNotNull || false,
+      fieldType: 'text'
+    }));
+  }
+}
+function handleCreate() { isEdit.value = false; editingId.value = 0; Object.assign(form, initForm()); if(filter.dicClass) form.dicClass = filter.dicClass; dialogVisible.value = true; }
+function handleEdit(row: AdicsDto) { isEdit.value = true; editingId.value = row.id; Object.assign(form, initForm()); Object.assign(form, row); dialogVisible.value = true; }
+function resetForm() { formRef.value?.resetFields(); }
+async function handleSubmit() {
+  try {
+    await formRef.value?.validate();
+  } catch {
+    // validation failed — Element Plus already shows field-level error messages
+    return;
+  }
+  submitLoading.value = true;
+  try {
+    const payload = { ...form };
+    if (!isEdit.value) delete payload.id; // remove id=0 when creating
+    const res = isEdit.value ? await updateAdics(editingId.value, payload) : await createAdics(payload);
+    if (res.code === 200) { ElMessage.success(isEdit.value ? "修改成功" : "新增成功"); dialogVisible.value = false; fetchData(); loadClasses(); }
+    else ElMessage.error(res.message);
+  } catch {
+    ElMessage.error("操作失败，请检查网络或后端服务");
+  } finally { submitLoading.value = false; }
+}
+async function handleDelete(row: AdicsDto) {
+  await ElMessageBox.confirm(`确定删除 "${row.dicName}"?`, "删除确认", { type: "warning" });
+  await deleteAdics(row.id); ElMessage.success("删除成功"); fetchData(); loadClasses();
+}
+async function handleBatchDelete() {
+  if (!selectedRows.value.length) return;
+  await ElMessageBox.confirm(`确定删除 ${selectedRows.value.length} 条?`, "批量删除", { type: "warning" });
+  for (const r of selectedRows.value) await deleteAdics(r.id);
+  ElMessage.success("删除成功"); selectedRows.value = []; fetchData(); loadClasses();
+}
+
+// Column Setting (shared component)
+const showColumnSetting = ref(false);
+function onColSettingChanged() { loadTableConfig(); fetchData(); }
+
+onMounted(() => { loadTableConfig(); loadClasses(); fetchData(); });
+</script>
+
+<style scoped>
+.svs-management { padding: 16px; }
+.mb-4{margin-bottom:16px}.mb-3{margin-bottom:12px}.mt-4{margin-top:16px}
+.flex{display:flex}.justify-between{justify-content:space-between}.justify-end{justify-content:flex-end}
+.items-center{align-items:center}.gap-2{gap:8px}.text-lg{font-size:18px}.font-medium{font-weight:500}
+.py-1{padding-top:4px;padding-bottom:4px}
+.edit-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+</style>

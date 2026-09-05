@@ -10,6 +10,7 @@ public class PlmDbContext : DbContext
     public DbSet<AUSR> AUSR { get; set; } = null!;
     public DbSet<ACLN> ACLN { get; set; } = null!;
     public DbSet<ADIC> ADIC { get; set; } = null!;
+    public DbSet<ADICS> ADICS { get; set; } = null!;
     public DbSet<PDCNT> PDCNT { get; set; } = null!;
     public DbSet<DDTP> DDTP { get; set; } = null!;
     public DbSet<DDCL> DDCL { get; set; } = null!;
@@ -32,9 +33,24 @@ public class PlmDbContext : DbContext
     public DbSet<PDBOMViewForPDMAT> PDBOMViewForPDMAT { get; set; } = null!;
     public DbSet<PDPTDViewForPDDFL> PDPTDViewForPDDFL { get; set; } = null!;
     public DbSet<PDPTDViewForPDMAT> PDPTDViewForPDMAT { get; set; } = null!;
+    public DbSet<ASYS> ASYS { get; set; } = null!;
     public DbSet<PLOG> PLOG { get; set; } = null!;
     public DbSet<PLOGOBJ> PLOGOBJ { get; set; } = null!;
     public DbSet<PVersionView> PVersionView { get; set; } = null!;
+    public DbSet<AFLOW> AFLOW { get; set; } = null!;
+    public DbSet<AFLOWN> AFLOWN { get; set; } = null!;
+    public DbSet<AROL> AROL { get; set; } = null!;
+    public DbSet<AUTH> AUTH { get; set; } = null!;
+    public DbSet<AUTHVAL> AUTHVAL { get; set; } = null!;
+    public DbSet<CHNG> CHNG { get; set; } = null!;
+    public DbSet<CHNGOBJ> CHNGOBJ { get; set; } = null!;
+    public DbSet<CHNGOBJVIEW> CHNGOBJVIEW { get; set; } = null!;
+    public DbSet<AMSG> AMSG { get; set; } = null!;
+    public DbSet<PROJ> PROJ { get; set; } = null!;
+    public DbSet<PROJOBJ> PROJOBJ { get; set; } = null!;
+    public DbSet<PROJTEAM> PROJTEAM { get; set; } = null!;
+    public DbSet<PSND> PSND { get; set; } = null!;
+    public DbSet<PSNDOBJ> PSNDOBJ { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -72,6 +88,15 @@ public class PlmDbContext : DbContext
             entity.Property(e => e.IsUse).HasDefaultValue(true);
             entity.Property(e => e.IsSystem).HasDefaultValue(false);
             entity.ToTable("ADIC");
+        });
+
+        modelBuilder.Entity<ADICS>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.DicName).HasMaxLength(255);
+            entity.Property(e => e.DicClass).HasMaxLength(255);
+            entity.Property(e => e.Remark).HasMaxLength(255);
+            entity.ToTable("ADICS");
         });
 
         modelBuilder.Entity<DDCL>(entity =>
@@ -141,5 +166,116 @@ public class PlmDbContext : DbContext
             entity.HasKey(e => new { e.ObjectId, e.ObjectClass, e.Version });
             entity.ToTable("pversionview", t => t.ExcludeFromMigrations());
         });
+
+        modelBuilder.Entity<AFLOW>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.FlowName).HasDefaultValue(" ");
+            entity.Property(e => e.IsPublic).HasDefaultValue(false);
+            entity.Property(e => e.IsTemplete).HasDefaultValue(false);
+            entity.Property(e => e.IsHaveObject).HasDefaultValue(false);
+            entity.ToTable("aflow");
+        });
+
+        modelBuilder.Entity<AFLOWN>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.FNodeName).HasDefaultValue(" ");
+            entity.Property(e => e.HaveTask).HasDefaultValue(false);
+            entity.Property(e => e.IsCanSelect).HasDefaultValue(false);
+            entity.Property(e => e.FNodeState).HasDefaultValue("0");
+            entity.ToTable("aflown");
+        });
+
+        modelBuilder.Entity<AROL>(entity =>
+        {
+            entity.HasKey(e => e.RoleCode);
+            entity.Property(e => e.RoleCode).HasMaxLength(255);
+            entity.Property(e => e.RoleName).HasDefaultValue(" ");
+            entity.Property(e => e.State).HasDefaultValue("1");
+            entity.Property(e => e.RType).HasDefaultValue("1");
+            entity.ToTable("AROL");
+        });
+
+        modelBuilder.Entity<AUTH>(entity =>
+        {
+            entity.HasKey(e => e.AuthCode);
+            entity.Property(e => e.AuthCode).HasMaxLength(45);
+            entity.Property(e => e.State).HasDefaultValue(true);
+            entity.ToTable("auth");
+        });
+
+        modelBuilder.Entity<AUTHVAL>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.AuthCode).HasMaxLength(45);
+            entity.Property(e => e.Account).HasMaxLength(45);
+            entity.ToTable("authval");
+        });
+
+        modelBuilder.Entity<CHNG>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.IsComplete).HasDefaultValue(false);
+            entity.ToTable("chng");
+        });
+
+        modelBuilder.Entity<CHNGOBJ>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.ToTable("chngobj");
+        });
+
+        modelBuilder.Entity<CHNGOBJVIEW>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.ToTable("chngobjview", t => t.ExcludeFromMigrations());
+        });
+
+        modelBuilder.Entity<AMSG>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.IsSend).HasDefaultValue(false);
+            entity.Property(e => e.IsRead).HasDefaultValue(false);
+            entity.ToTable("amsg");
+        });
+
+        modelBuilder.Entity<PROJ>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.IsColse).HasDefaultValue(false);
+            entity.ToTable("PROJ");
+        });
+
+        modelBuilder.Entity<PROJOBJ>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.ToTable("PROJOBJ");
+        });
+
+        modelBuilder.Entity<PROJTEAM>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.ToTable("PROJTEAM");
+        });
+
+        modelBuilder.Entity<PSND>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.ToTable("PSND");
+        });
+
+        modelBuilder.Entity<PSNDOBJ>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.ToTable("PSNDOBJ");
+        });
+
+        // PostgreSQL: 表名统一为小写（列名保留原大小写），全局将实体映射表名转为小写
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        {
+            var tableName = entityType.GetTableName();
+            if (tableName != null) entityType.SetTableName(tableName.ToLowerInvariant());
+        }
     }
 }

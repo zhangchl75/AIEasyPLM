@@ -46,10 +46,9 @@ public class PVersionViewController : ControllerBase
         var conn = _ctx.Database.GetDbConnection();
         if(conn.State == ConnectionState.Open) await conn.CloseAsync();
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT COLUMN_NAME,DATA_TYPE,COLUMN_COMMENT FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA='AIPLM' AND TABLE_NAME=@t ORDER BY ORDINAL_POSITION";
+        cmd.CommandText = "SELECT c.column_name, c.data_type, col_description((c.table_schema||'.'||c.table_name)::regclass, c.ordinal_position) FROM information_schema.columns c WHERE c.table_schema='public' AND c.table_name=LOWER(@t) ORDER BY c.ordinal_position";
         var p = cmd.CreateParameter(); p.ParameterName = "@t"; p.Value = tableName; cmd.Parameters.Add(p);
         if(conn.State != ConnectionState.Open) await conn.OpenAsync();
-        using var setNames = conn.CreateCommand(); setNames.CommandText = "SET NAMES utf8mb4"; await setNames.ExecuteNonQueryAsync();
         using var reader = await cmd.ExecuteReaderAsync();
         int idx = maxIdx + 1, added = 0;
         while(await reader.ReadAsync())

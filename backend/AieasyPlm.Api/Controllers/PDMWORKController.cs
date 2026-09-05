@@ -45,6 +45,8 @@ public class PDMWORKController : ControllerBase
         e.Owner = userName;
         e.CreateDate = DateTime.Now;
         e.State ??= "1";
+        var sysDir = await _ctx.ASYS.FirstOrDefaultAsync(a => a.FKey == "SystemWorkPlaceDirLocal");
+        e.WorkDir = sysDir?.FValue ?? e.WorkDir ?? "";
         _ctx.PDMWORK.Add(e);
         await _ctx.SaveChangesAsync();
         return ApiResponse<PDMWORK>.Ok(e);
@@ -93,7 +95,7 @@ public class PDMWORKController : ControllerBase
         });
     }
 
-    // 批量创建文档对象
+    // ====== 批量创建文档（读磁盘文件 → 入库） ======
     [HttpPost("{id}/create-docs")]
     public async Task<ApiResponse<object>> CreateDocuments(int id, [FromBody] CreateDocDto dto)
     {
@@ -105,9 +107,21 @@ public class PDMWORKController : ControllerBase
         var workFolder = Path.Combine(work.WorkDir, id.ToString());
         var results = new List<object>();
 
+        // 预加载 StorePosition 和 WorkPosition 对应的 PDDIR ID
+        int? storeDirId = null, workDirId = null;
+        if (!string.IsNullOrEmpty(work.StorePosition))
+        {
+            var dir = await _ctx.PDDIR.FirstOrDefaultAsync(d => d.DirCode == work.StorePosition);
+            storeDirId = dir?.Id;
+        }
+        if (!string.IsNullOrEmpty(work.WorkPosition))
+        {
+            var dir = await _ctx.PDDIR.FirstOrDefaultAsync(d => d.DirCode == work.WorkPosition);
+            workDirId = dir?.Id;
+        }
+
         foreach (var fullPath in dto.FileNames)
         {
-            // 支持子目录：fullPath = "sub/file.dwg"
             var cleanPath = fullPath.Replace('/', Path.DirectorySeparatorChar);
             var filePath = Path.Combine(workFolder, cleanPath);
             if (!System.IO.File.Exists(filePath))
@@ -116,7 +130,7 @@ public class PDMWORKController : ControllerBase
                 continue;
             }
 
-            var fileName = Path.GetFileName(fullPath); // 仅文件名
+            var fileName = Path.GetFileName(fullPath);
             var exists = await _ctx.PDDFL.AnyAsync(x => x.FileName == fileName);
             if (exists)
             {
@@ -125,7 +139,6 @@ public class PDMWORKController : ControllerBase
             }
 
             var fi = new FileInfo(filePath);
-            // ① 插入 PDDFL 文档主表
             var docClass = !string.IsNullOrEmpty(work.DocumentClass) ? work.DocumentClass : "ISCAD";
             var pdfl = new PDDFL
             {
@@ -144,7 +157,35 @@ public class PDMWORKController : ControllerBase
             _ctx.PDDFL.Add(pdfl);
             await _ctx.SaveChangesAsync();
 
-            // ② 读取文件内容，插入 PDDVE 版本表
+            // 创建 PDDIROBJ：存储位置
+            if (storeDirId.HasValue)
+            {
+                _ctx.PDDIROBJ.Add(new PDDIROBJ
+                {
+                    PDDIRId = storeDirId.Value,
+                    ObjectClass = "PDDFL",
+                    ObjectId = pdfl.Id,
+                    ObjectVersion = "A1.0",
+                    Creator = userName,
+                    CreateDate = DateTime.Now
+                });
+            }
+            // 创建 PDDIROBJ：工作位置
+            if (workDirId.HasValue)
+            {
+                _ctx.PDDIROBJ.Add(new PDDIROBJ
+                {
+                    PDDIRId = workDirId.Value,
+                    ObjectClass = "PDDFL",
+                    ObjectId = pdfl.Id,
+                    ObjectVersion = "A1.0",
+                    Creator = userName,
+                    CreateDate = DateTime.Now
+                });
+            }
+            if (storeDirId.HasValue || workDirId.HasValue)
+                await _ctx.SaveChangesAsync();
+
             byte[] content;
             using (var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
             {
@@ -159,14 +200,13 @@ public class PDMWORKController : ControllerBase
                 State = "PDM_STATE1",
                 FileContent = content,
                 FileSize = (int)fi.Length,
-                ThumbnailId = null, // 缩略图通过 PDMATH 附件表上传后回填
+                ThumbnailId = null,
                 CreateDate = DateTime.Now,
                 Creator = userName
             };
             _ctx.PDDVE.Add(pdve);
             await _ctx.SaveChangesAsync();
 
-            // ③ 反写主表 LastVersion
             pdfl.LastVersion = pdve.Version;
             await _ctx.SaveChangesAsync();
 
@@ -174,31 +214,10 @@ public class PDMWORKController : ControllerBase
         }
         return ApiResponse<object>.Ok(new { results });
     }
-    private static byte[]? GenerateThumbnail(string filePath)
-    {
-        try
-        {
-            // 仅对常见图片使用 System.Drawing，避免 Shell API 不稳定
-            var ext = Path.GetExtension(filePath).ToUpper();
-            if (ext is ".PNG" or ".JPG" or ".JPEG" or ".BMP" or ".GIF")
-            {
-                using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read);
-#pragma warning disable CA1416 // 仅在 Windows 上支持 System.Drawing API
-                using var img = System.Drawing.Image.FromStream(fs);
-                var thumb = img.GetThumbnailImage(200, 200, () => false, IntPtr.Zero);
-                using var ms = new MemoryStream();
-                thumb.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
-#pragma warning restore CA1416
-                return ms.ToArray();
-            }
-            return null;
-        }
-        catch { return null; }
-    }
 
     public class CreateDocDto { public List<string> FileNames { get; set; } = new(); }
 
-    // 批量创建零部件对象
+    // ====== 批量创建零部件 ======
     [HttpPost("{id}/create-parts")]
     public async Task<ApiResponse<object>> CreateParts(int id, [FromBody] CreateDocDto dto)
     {
@@ -211,10 +230,22 @@ public class PDMWORKController : ControllerBase
         var results = new List<object>();
         var partClass = !string.IsNullOrEmpty(work.PartClass) ? work.PartClass : "PDM_MATERIALTYPE2";
 
+        // 预加载 StorePosition 和 WorkPosition 对应的 PDDIR ID
+        int? storeDirId = null, workDirId = null;
+        if (!string.IsNullOrEmpty(work.StorePosition))
+        {
+            var dir = await _ctx.PDDIR.FirstOrDefaultAsync(d => d.DirCode == work.StorePosition);
+            storeDirId = dir?.Id;
+        }
+        if (!string.IsNullOrEmpty(work.WorkPosition))
+        {
+            var dir = await _ctx.PDDIR.FirstOrDefaultAsync(d => d.DirCode == work.WorkPosition);
+            workDirId = dir?.Id;
+        }
+
         foreach (var fullPath in dto.FileNames)
         {
-            var fileName = Path.GetFileName(fullPath); // 仅文件名（去除子目录路径）
-            // ⑤ 依据文件扩展名查询 DDTP 表 TypeFlag=1，判断是否允许创建零部件
+            var fileName = Path.GetFileName(fullPath);
             var ext = Path.GetExtension(fileName);
             var ddtp = await _ctx.DDTP.FirstOrDefaultAsync(x => x.Suffix == ext && x.TypeFlag == true);
             if (ddtp == null)
@@ -223,19 +254,16 @@ public class PDMWORKController : ControllerBase
                 continue;
             }
 
-            // 查找对应的文档对象（PDDFL）
             var pdfl = await _ctx.PDDFL.FirstOrDefaultAsync(x => x.FileName == fileName);
             if (pdfl == null)
             {
                 results.Add(new { fileName = fullPath, success = false, error = "请先创建文档对象" });
                 continue;
             }
-            // 获取文档最新版本
             var pdve = await _ctx.PDDVE.Where(v => v.PDDFLId == pdfl.Id)
                 .OrderByDescending(v => v.Id).FirstOrDefaultAsync();
             var docVersion = pdve?.Version ?? "A1.0";
 
-            // ④ 通过 PDPTD 关联关系查询该文件是否已创建了相关零件
             var existingLink = await _ctx.PDPTD.AnyAsync(x => x.PDDFLId == pdfl.Id);
             if (existingLink)
             {
@@ -244,7 +272,6 @@ public class PDMWORKController : ControllerBase
             }
 
             var partName = Path.GetFileNameWithoutExtension(fileName);
-            // 检查 PDMAT 同名
             var nameExists = await _ctx.PDMAT.AnyAsync(x => x.IName == partName);
             if (nameExists)
             {
@@ -252,7 +279,6 @@ public class PDMWORKController : ControllerBase
                 continue;
             }
 
-            // ① 插入 PDMAT 零部件主表
             var code = "P" + DateTime.Now.ToString("yyMMddHHmmssfff");
             var dmatp = new PDMAT
             {
@@ -271,7 +297,35 @@ public class PDMWORKController : ControllerBase
             _ctx.PDMAT.Add(dmatp);
             await _ctx.SaveChangesAsync();
 
-            // ② 插入 PDMVE 零部件版本表
+            // 创建 PDDIROBJ：存储位置
+            if (storeDirId.HasValue)
+            {
+                _ctx.PDDIROBJ.Add(new PDDIROBJ
+                {
+                    PDDIRId = storeDirId.Value,
+                    ObjectClass = "PDMAT",
+                    ObjectId = dmatp.Id,
+                    ObjectVersion = "A1.0",
+                    Creator = userName,
+                    CreateDate = DateTime.Now
+                });
+            }
+            // 创建 PDDIROBJ：工作位置
+            if (workDirId.HasValue)
+            {
+                _ctx.PDDIROBJ.Add(new PDDIROBJ
+                {
+                    PDDIRId = workDirId.Value,
+                    ObjectClass = "PDMAT",
+                    ObjectId = dmatp.Id,
+                    ObjectVersion = "A1.0",
+                    Creator = userName,
+                    CreateDate = DateTime.Now
+                });
+            }
+            if (storeDirId.HasValue || workDirId.HasValue)
+                await _ctx.SaveChangesAsync();
+
             var dmatpVe = new PDMVE
             {
                 PDMATId = dmatp.Id,
@@ -283,11 +337,9 @@ public class PDMWORKController : ControllerBase
             _ctx.PDMVE.Add(dmatpVe);
             await _ctx.SaveChangesAsync();
 
-            // 反写主表 LastVersion
             dmatp.LastVersion = dmatpVe.Version;
             await _ctx.SaveChangesAsync();
 
-            // ③ 创建 PDPTD 关联记录
             var pdptd = new PDPTD
             {
                 PDMATId = dmatp.Id,
@@ -309,7 +361,8 @@ public class PDMWORKController : ControllerBase
         return ApiResponse<object>.Ok(new { results });
     }
 
-    // 上传文件到工作目录
+    // ====== 文件管理（服务端磁盘） ======
+
     [HttpPost("{id}/files")]
     public async Task<ApiResponse<object>> UploadFiles(int id, List<IFormFile> files, [FromForm] string? subPath = null)
     {
@@ -338,7 +391,6 @@ public class PDMWORKController : ControllerBase
         return ApiResponse<object>.Ok(new { uploaded, folder = baseFolder });
     }
 
-    // 上传文件夹（保留目录结构）
     [HttpPost("{id}/files/folder")]
     public async Task<ApiResponse<object>> UploadFolder(int id, List<IFormFile> files, [FromForm] string? subPath = null)
     {
@@ -352,7 +404,7 @@ public class PDMWORKController : ControllerBase
         var uploaded = new List<string>();
         foreach (var file in files)
         {
-            var relPath = file.FileName; // webkitRelativePath 通过 FileName 传递
+            var relPath = file.FileName;
             if (string.IsNullOrEmpty(relPath)) relPath = Path.GetFileName(file.FileName);
             var destPath = Path.Combine(baseFolder, relPath);
             var destDir = Path.GetDirectoryName(destPath);
@@ -369,7 +421,6 @@ public class PDMWORKController : ControllerBase
         return ApiResponse<object>.Ok(new { uploaded, folder = baseFolder });
     }
 
-    // 扫描工作目录文件和文件夹（支持子目录）
     [HttpGet("{id}/files")]
     public async Task<ApiResponse<object>> ScanFiles(int id, [FromQuery] string? subPath = null)
     {
@@ -392,7 +443,7 @@ public class PDMWORKController : ControllerBase
         foreach (var file in Directory.GetFiles(workFolder))
         {
             var fi = new FileInfo(file);
-            if (fi.Name.StartsWith("~$")) continue; // 跳过 Office 临时文件
+            if (fi.Name.StartsWith("~$")) continue;
             items.Add(new { name = fi.Name, type = "file", size = fi.Length, lastWrite = fi.LastWriteTime.ToString("yyyy-MM-dd HH:mm:ss") });
         }
         return ApiResponse<object>.Ok(new { items, folder = workFolder });
@@ -409,7 +460,6 @@ public class PDMWORKController : ControllerBase
         return Path.Combine(basePath, clean);
     }
 
-    // 重命名文件/文件夹
     [HttpPut("{id}/files/rename")]
     public async Task<ApiResponse<object>> RenameFile(int id, [FromBody] RenameFileDto dto)
     {
@@ -437,14 +487,12 @@ public class PDMWORKController : ControllerBase
         return ApiResponse<object>.Ok(new { oldName = dto.OldName, newName = dto.NewName });
     }
 
-    // 删除文件/文件夹（GET 兼容，前端 http.request("delete") 参数传递不可靠）
     [HttpGet("{id}/files/delete")]
     public async Task<ApiResponse<object>> DeleteFileGet(int id, [FromQuery] string path, [FromQuery] bool isDir = false)
     {
         return await DeleteFileInternal(id, path, isDir);
     }
 
-    // 删除文件/文件夹
     [HttpDelete("{id}/files")]
     public async Task<ApiResponse<object>> DeleteFile(int id, [FromQuery] string path, [FromQuery] bool isDir = false)
     {
@@ -466,7 +514,6 @@ public class PDMWORKController : ControllerBase
             if (isDir)
             {
                 if (!Directory.Exists(fullPath)) return ApiResponse<object>.Fail("文件夹不存在: " + path);
-                // 清除子文件只读属性后递归删除
                 foreach (var f in Directory.GetFiles(fullPath, "*", SearchOption.AllDirectories))
                 {
                     var fa = System.IO.File.GetAttributes(f);
@@ -491,7 +538,6 @@ public class PDMWORKController : ControllerBase
         }
     }
 
-    // 直接打开文件（服务端 ShellExecute，类似资源管理器右键→打开）
     [HttpGet("{id}/files/open")]
     public async Task<ApiResponse<object>> OpenFile(int id, [FromQuery] string name, [FromQuery] string? subPath = null)
     {
@@ -529,6 +575,224 @@ public class PDMWORKController : ControllerBase
         public string? SubPath { get; set; }
     }
 
+    // ====== 移动 / 复制 / 修改存储位置 ======
+
+    public class ObjectRefDto
+    {
+        public string ObjectClass { get; set; } = "";
+        public int ObjectId { get; set; }
+        public string? ObjectVersion { get; set; }
+    }
+
+    public class ObjectOperationDto
+    {
+        public int PddirId { get; set; }
+        public List<ObjectRefDto> ObjectIds { get; set; } = new();
+    }
+
+    [HttpPost("{id}/move-objects")]
+    public async Task<ApiResponse<object>> MoveObjects(int id, [FromBody] ObjectOperationDto dto)
+    {
+        var work = await _ctx.PDMWORK.FindAsync(id);
+        if (work == null) return ApiResponse<object>.Fail("工作区不存在", 404);
+        var userName = User.FindFirst("Account")?.Value ?? "";
+        var moved = 0;
+        foreach (var obj in dto.ObjectIds)
+        {
+            var existing = await _ctx.PDDIROBJ
+                .Where(x => x.ObjectClass == obj.ObjectClass && x.ObjectId == obj.ObjectId)
+                .ToListAsync();
+            _ctx.PDDIROBJ.RemoveRange(existing);
+            _ctx.PDDIROBJ.Add(new PDDIROBJ
+            {
+                PDDIRId = dto.PddirId,
+                ObjectClass = obj.ObjectClass,
+                ObjectId = obj.ObjectId,
+                ObjectVersion = obj.ObjectVersion ?? "A1.0",
+                Creator = userName,
+                CreateDate = DateTime.Now
+            });
+            moved++;
+        }
+        await _ctx.SaveChangesAsync();
+        return ApiResponse<object>.Ok(new { moved });
+    }
+
+    [HttpPost("{id}/copy-objects")]
+    public async Task<ApiResponse<object>> CopyObjects(int id, [FromBody] ObjectOperationDto dto)
+    {
+        var work = await _ctx.PDMWORK.FindAsync(id);
+        if (work == null) return ApiResponse<object>.Fail("工作区不存在", 404);
+        var userName = User.FindFirst("Account")?.Value ?? "";
+        var copied = 0;
+        foreach (var obj in dto.ObjectIds)
+        {
+            _ctx.PDDIROBJ.Add(new PDDIROBJ
+            {
+                PDDIRId = dto.PddirId,
+                ObjectClass = obj.ObjectClass,
+                ObjectId = obj.ObjectId,
+                ObjectVersion = obj.ObjectVersion ?? "A1.0",
+                Creator = userName,
+                CreateDate = DateTime.Now
+            });
+            copied++;
+        }
+        await _ctx.SaveChangesAsync();
+        return ApiResponse<object>.Ok(new { copied });
+    }
+
+    [HttpPost("{id}/change-storage")]
+    public async Task<ApiResponse<object>> ChangeStorage(int id, [FromBody] ObjectOperationDto dto)
+    {
+        var work = await _ctx.PDMWORK.FindAsync(id);
+        if (work == null) return ApiResponse<object>.Fail("工作区不存在", 404);
+        var changed = 0;
+        foreach (var obj in dto.ObjectIds)
+        {
+            if (obj.ObjectClass == "PDDFL")
+            {
+                var doc = await _ctx.PDDFL.FindAsync(obj.ObjectId);
+                if (doc != null) { doc.DirCode = dto.PddirId.ToString(); changed++; }
+            }
+            else if (obj.ObjectClass == "PDMAT")
+            {
+                var part = await _ctx.PDMAT.FindAsync(obj.ObjectId);
+                if (part != null) { part.DirCode = dto.PddirId.ToString(); changed++; }
+            }
+        }
+        await _ctx.SaveChangesAsync();
+        return ApiResponse<object>.Ok(new { changed });
+    }
+
     private static string ToCamel(string? s) =>
         string.IsNullOrEmpty(s) ? "" : JsonNamingPolicy.CamelCase.ConvertName(s);
+
+    /// <summary>多编码尝试解码文件内容（UTF-8 → BOM → GBK → Default）</summary>
+    private static string DecodeAuto(byte[] raw)
+    {
+        // 1. BOM 检测
+        if (raw.Length >= 3 && raw[0] == 0xEF && raw[1] == 0xBB && raw[2] == 0xBF)
+            return System.Text.Encoding.UTF8.GetString(raw, 3, raw.Length - 3);
+        if (raw.Length >= 2 && raw[0] == 0xFF && raw[1] == 0xFE)
+            return System.Text.Encoding.Unicode.GetString(raw, 2, raw.Length - 2);
+        if (raw.Length >= 2 && raw[0] == 0xFE && raw[1] == 0xFF)
+            return System.Text.Encoding.BigEndianUnicode.GetString(raw, 2, raw.Length - 2);
+
+        // 2. UTF-8 解码
+        var utf8 = System.Text.Encoding.UTF8.GetString(raw);
+        if (!utf8.Contains('�')) return utf8;
+
+        // 3. GBK (936)
+        try { return System.Text.Encoding.GetEncoding(936).GetString(raw); } catch { }
+
+        // 4. 系统默认
+        return System.Text.Encoding.Default.GetString(raw);
+    }
+
+    // ====== 结构文件读取（WorkDir 为共享目录时后端可访问） ======
+
+    [HttpGet("{id}/structure")]
+    public async Task<ApiResponse<object>> GetStructure(int id)
+    {
+        var work = await _ctx.PDMWORK.FindAsync(id);
+        if (work == null) return ApiResponse<object>.Fail("工作区不存在", 404);
+        if (string.IsNullOrEmpty(work.WorkDir)) return ApiResponse<object>.Ok(new { content = "", exists = false });
+
+        var path = Path.Combine(work.WorkDir, id.ToString(), "DocumentStructure", "Structure.txt");
+        if (!System.IO.File.Exists(path)) return ApiResponse<object>.Ok(new { content = "", exists = false });
+
+        var raw = await System.IO.File.ReadAllBytesAsync(path);
+        var content = DecodeAuto(raw);
+        return ApiResponse<object>.Ok(new { content, exists = true });
+    }
+
+    // ====== 更新属性（前端解析结构文件 + PDCNT 映射 → 后端仅验证 ACLN 并执行 DB UPDATE） ======
+
+    /// <summary>
+    /// 前端已完成 PDCNT 映射计算，发送字段更新列表 [{column, value}]。
+    /// 后端验证 ACLN 列名后执行 UPDATE，不依赖服务端文件系统。
+    /// PV_ 前缀表示更新 PDMVE（零部件版本表），无前缀更新主表（PDDFL/PDMAT）。
+    /// </summary>
+    [HttpPost("{id}/update-properties")]
+    public async Task<ApiResponse<object>> UpdateProperties(int id, [FromBody] UpdatePropertiesDto dto)
+    {
+        var work = await _ctx.PDMWORK.FindAsync(id);
+        if (work == null) return ApiResponse<object>.Fail("工作区不存在", 404);
+
+        if (dto.Updates.Count == 0)
+            return ApiResponse<object>.Fail("没有要更新的字段");
+
+        string tableName;
+        if (dto.ObjectClass == "PDDFL")
+        {
+            tableName = "PDDFL";
+            var doc = await _ctx.PDDFL.FindAsync(dto.ObjectId);
+            if (doc == null) return ApiResponse<object>.Fail("文档不存在", 404);
+        }
+        else if (dto.ObjectClass == "PDMAT")
+        {
+            tableName = "PDMAT";
+            var part = await _ctx.PDMAT.FindAsync(dto.ObjectId);
+            if (part == null) return ApiResponse<object>.Fail("零部件不存在", 404);
+        }
+        else
+        {
+            return ApiResponse<object>.Fail("不支持的对象类型: " + dto.ObjectClass);
+        }
+
+        var validColumns = await _ctx.ACLN
+            .Where(a => a.tablename == tableName && a.columnname != null)
+            .Select(a => a.columnname!)
+            .ToListAsync();
+
+        var dmveColumns = dto.ObjectClass == "PDMAT"
+            ? await _ctx.ACLN.Where(a => a.tablename == "PDMVE" && a.columnname != null)
+                .Select(a => a.columnname!).ToListAsync()
+            : new List<string>();
+
+        var userName = User.FindFirst("Account")?.Value ?? "";
+        var updated = 0;
+
+        foreach (var update in dto.Updates)
+        {
+            if (string.IsNullOrEmpty(update.Column) || string.IsNullOrEmpty(update.Value))
+                continue;
+
+            if (update.Column.StartsWith("PV_"))
+            {
+                if (dto.ObjectClass != "PDMAT") continue;
+                var col = update.Column[3..];
+                if (!dmveColumns.Any(c => c.Equals(col, StringComparison.OrdinalIgnoreCase)))
+                    continue;
+                var safeCol = dmveColumns.First(c => c.Equals(col, StringComparison.OrdinalIgnoreCase));
+                var latestDmve = await _ctx.PDMVE
+                    .Where(v => v.PDMATId == dto.ObjectId)
+                    .OrderByDescending(v => v.Id)
+                    .FirstOrDefaultAsync();
+                if (latestDmve != null)
+                {
+                    await _ctx.Database.ExecuteSqlRawAsync(
+                        $"UPDATE pdmve SET \"{safeCol}\" = {{0}} WHERE \"Id\" = {{1}}",
+                        update.Value, latestDmve.Id);
+                    updated++;
+                }
+            }
+            else
+            {
+                if (!validColumns.Any(c => c.Equals(update.Column, StringComparison.OrdinalIgnoreCase)))
+                    continue;
+                var safeCol = validColumns.First(c => c.Equals(update.Column, StringComparison.OrdinalIgnoreCase));
+                await _ctx.Database.ExecuteSqlRawAsync(
+                    $"UPDATE {tableName.ToLowerInvariant()} SET \"{safeCol}\" = {{0}}, \"Updator\" = {{1}}, \"UpdateDate\" = {{2}} WHERE \"Id\" = {{3}}",
+                    update.Value, userName, DateTime.Now, dto.ObjectId);
+                updated++;
+            }
+        }
+
+        if (updated == 0)
+            return ApiResponse<object>.Fail("未找到可更新的字段（列名验证未通过或值为空）");
+
+        return ApiResponse<object>.Ok(new { updated });
+    }
 }

@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using AieasyPlm.Domain.Entities;
 using AieasyPlm.Repository.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -38,4 +39,55 @@ public class ADICRepository : BaseRepository<ADIC>, IADICRepository
             .Where(d => d.DicClass == dicClass)
             .OrderBy(d => d.LinesNo)
             .ToListAsync();
+
+    public async Task<(List<ADIC> Items, int Total)> GetPagedOrderedAsync(int page, int pageSize, Expression<Func<ADIC, bool>>? predicate = null)
+    {
+        var query = _dbSet.AsNoTracking();
+        if (predicate != null) query = query.Where(predicate);
+        var total = await query.CountAsync();
+        var items = await query
+            .OrderBy(d => d.LinesNo)
+            .ThenBy(d => d.DicCode)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .ToListAsync();
+        return (items, total);
+    }
+
+    public async Task<int> GetMaxLinesNoAsync(string dicClass)
+    {
+        var lines = await _dbSet.AsNoTracking()
+            .Where(d => d.DicClass == dicClass && d.LinesNo != null)
+            .Select(d => d.LinesNo)
+            .ToListAsync();
+        int max = 0;
+        foreach (var l in lines)
+        {
+            if (int.TryParse(l, out var n) && n > max) max = n;
+        }
+        return max;
+    }
+}
+
+public class ADICSRepository : BaseRepository<ADICS>, IADICSRepository
+{
+    public ADICSRepository(PlmDbContext context) : base(context) { }
+
+    public async Task<List<ADICS>> GetByDicClassAsync(string dicClass)
+        => await _dbSet.AsNoTracking()
+            .Where(d => d.DicClass == dicClass)
+            .OrderBy(d => d.Id)
+            .ToListAsync();
+
+    public async Task<(List<ADICS> Items, int Total)> GetPagedOrderedAsync(int page, int pageSize, Expression<Func<ADICS, bool>>? predicate = null)
+    {
+        var query = _dbSet.AsNoTracking();
+        if (predicate != null) query = query.Where(predicate);
+        var total = await query.CountAsync();
+        var items = await query
+            .OrderBy(d => d.DicClass)
+            .ThenBy(d => d.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .ToListAsync();
+        return (items, total);
+    }
 }

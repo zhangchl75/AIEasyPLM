@@ -29,6 +29,12 @@ export default {
       name: "WorkSpaceDetail",
       component: () => import("@/views/mywork/workspace-detail/index.vue"),
       meta: { title: "工作区详情", showLink: true, hidden: true, showParent: true, keepAlive: true }
+    },
+    {
+      path: "/mywork/messages",
+      name: "MyMessages",
+      component: () => import("@/views/mywork/messages/index.vue"),
+      meta: { title: "我的消息", showLink: true, keepAlive: true }
     }
   ]
 };

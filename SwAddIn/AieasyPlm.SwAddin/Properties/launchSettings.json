@@ -1,0 +1,17 @@
+{
+  "profiles": {
+    "SOLIDWORKS (Debug)": {
+      "commandName": "Executable",
+      "executablePath": "C:\\Program Files\\SOLIDWORKS Corp\\SOLIDWORKS\\SLDWORKS.exe",
+      "workingDirectory": "$(TargetDir)",
+      "nativeDebugging": false
+    },
+    "SOLIDWORKS (Admin)": {
+      "commandName": "Executable",
+      "executablePath": "C:\\Program Files\\SOLIDWORKS Corp\\SOLIDWORKS\\SLDWORKS.exe",
+      "workingDirectory": "$(TargetDir)",
+      "nativeDebugging": false,
+      "commandLineArgs": ""
+    }
+  }
+}

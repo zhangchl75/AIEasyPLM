@@ -1,5 +1,8 @@
-<template><el-card><h2>存储库</h2><p>开发中...</p></el-card></template>
+<template>
+  <ProductLibrary folder-type="PDM_FOLDERTYPE6" />
+</template>
 
 <script setup lang="ts">
 defineOptions({ name: "ProductStorage" });
+import ProductLibrary from "@/views/product/library/index.vue";
 </script>

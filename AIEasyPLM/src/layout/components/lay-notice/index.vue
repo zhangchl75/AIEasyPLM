@@ -1,23 +1,90 @@
 <script setup lang="ts">
-import { ref, computed } from "vue";
-import { noticesData } from "./data";
+import { ref, computed, onMounted, onUnmounted } from "vue";
+import { TabItem } from "./data";
 import NoticeList from "./components/NoticeList.vue";
 import BellIcon from "~icons/ep/bell";
+import { http } from "@/utils/http";
 
 const noticesNum = ref(0);
-const notices = ref(noticesData);
-const activeKey = ref(noticesData[0]?.key);
+const activeKey = ref("1");
+const notices = ref<TabItem[]>([
+  { key: "1", name: "通知", list: [], emptyText: "暂无通知" },
+  { key: "2", name: "消息", list: [], emptyText: "暂无消息" },
+  { key: "3", name: "待办", list: [], emptyText: "暂无待办" },
+]);
 
-notices.value.map(v => (noticesNum.value += v.list.length));
+const msgTypeMap: Record<string, string> = { "通知": "1", "消息": "2", "待办": "3" };
+
+async function loadMessages() {
+  try {
+    const r = await http.get<any>("/api/AMSG", { params: { page: 1, pageSize: 50 } });
+    if (r.code === 200) {
+      const msgs = r.data.items || [];
+      notices.value.forEach(t => t.list = []);
+      let total = 0;
+      for (const m of msgs) {
+        const key = msgTypeMap[m.msgType] || "2";
+        const tab = notices.value.find(t => t.key === key);
+        if (tab) {
+          tab.list.push({
+            avatar: "",
+            title: m.msgTitle || "(无标题)",
+            datetime: formatNoticeDate(m.sendDate),
+            type: key,
+            description: m.msg || "",
+            extra: m.msgLevel || "",
+            status: m.msgLevel === "紧急" ? "danger" : m.msgLevel === "重要" ? "warning" : "info",
+          });
+          total++;
+        }
+      }
+      noticesNum.value = total;
+    }
+  } catch { /* ignore */ }
+}
+
+// 静默刷新：只拿总数更新铃铛红点
+async function refreshBadge() {
+  try {
+    const r = await http.get<any>("/api/AMSG", { params: { page: 1, pageSize: 1 } });
+    if (r.code === 200) noticesNum.value = r.data.total ?? 0;
+  } catch { /* ignore */ }
+}
+
+function formatNoticeDate(d: string) {
+  if (!d) return "";
+  const date = new Date(d);
+  const now = new Date();
+  const diff = now.getTime() - date.getTime();
+  if (diff < 3600000) return Math.floor(diff / 60000) + "分钟前";
+  if (diff < 86400000) return Math.floor(diff / 3600000) + "小时前";
+  return d.split("T")[0];
+}
+
+let timer: ReturnType<typeof setInterval> | null = null;
+
+onMounted(() => {
+  loadMessages();
+  timer = setInterval(refreshBadge, 30000); // 每30秒静默更新红点数
+});
+
+onUnmounted(() => {
+  if (timer) clearInterval(timer);
+});
+
+// 打开下拉时刷新
+function onDropdownVisible(visible: boolean) {
+  if (visible) loadMessages();
+}
 
 const getLabel = computed(
-  () => item =>
-    item.name + (item.list.length > 0 ? `(${item.list.length})` : "")
+  () => (item: TabItem) =>
+    item.name + (item.list.length > 0 ? "(" + item.list.length + ")" : "")
 );
 </script>
 
 <template>
-  <el-dropdown trigger="click" placement="bottom-end">
+  <el-dropdown trigger="click" placement="bottom-end" @visible-change="onDropdownVisible">
     <span
       :class="[
         'dropdown-badge',

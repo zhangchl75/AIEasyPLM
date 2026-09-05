@@ -19,11 +19,14 @@ public class PDDIROBJVIEWController : ControllerBase
     [HttpGet]
     public async Task<ApiResponse<object>> GetPaged(
         [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
-        [FromQuery] int? pddirId = null, [FromQuery] string? keyword = null)
+        [FromQuery] int? pddirId = null, [FromQuery] string? keyword = null,
+        [FromQuery] string? objectClass = null)
     {
         var q = _ctx.PDDIROBJVIEW.AsQueryable();
         if (pddirId.HasValue)
             q = q.Where(x => x.PDDIRId == pddirId.Value);
+        if (!string.IsNullOrEmpty(objectClass))
+            q = q.Where(x => x.ObjectClass == objectClass);
         if (!string.IsNullOrEmpty(keyword))
             q = q.Where(x => (x.ObjectName != null && x.ObjectName.Contains(keyword))
                 || (x.ObjectCode != null && x.ObjectCode.Contains(keyword)));
@@ -61,7 +64,7 @@ public class PDDIROBJVIEWController : ControllerBase
             await conn.CloseAsync();
 
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT COLUMN_NAME, DATA_TYPE, COLUMN_COMMENT FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA='AIPLM' AND TABLE_NAME=@t ORDER BY ORDINAL_POSITION";
+        cmd.CommandText = "SELECT c.column_name, c.data_type, col_description((c.table_schema||'.'||c.table_name)::regclass, c.ordinal_position) FROM information_schema.columns c WHERE c.table_schema='public' AND c.table_name=LOWER(@t) ORDER BY c.ordinal_position";
         var p = cmd.CreateParameter();
         p.ParameterName = "@t";
         p.Value = tableName;
@@ -69,10 +72,6 @@ public class PDDIROBJVIEWController : ControllerBase
 
         if (conn.State != ConnectionState.Open)
             await conn.OpenAsync();
-
-        using var setNames = conn.CreateCommand();
-        setNames.CommandText = "SET NAMES utf8mb4";
-        await setNames.ExecuteNonQueryAsync();
 
         using var reader = await cmd.ExecuteReaderAsync();
         int idx = maxIdx + 1;

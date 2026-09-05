@@ -1,0 +1,28 @@
+# AIEasyPLM SwAddIn - Git Ignore
+# 构建产物
+bin/
+obj/
+*.user
+*.suo
+*.vs/
+
+# NuGet
+packages/
+*.nupkg
+
+# 本地数据（token, 离线队列）
+*.dat
+offline-queue.json
+
+# 日志
+*.log
+Logs/
+
+# 临时文件
+*.tmp
+*.temp
+~$*
+
+# IDE
+.vs/
+*.DotSettings.user

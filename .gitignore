@@ -1,5 +1,61 @@
-# MySQL auth config
+# ====== IDE & Editor ======
+.vscode/
+.idea/
+.vs/
+*.swp
+*.swo
+*~
+
+# ====== OS ======
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# ====== MySQL auth config ======
 .mysql_auth.cnf
 
-# Backend database config (contains password)
+# ====== Backend database config (contains password) ======
 **/dbconfig.json
+
+# ====== .NET Build ======
+**/bin/
+**/obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.userprefs
+TestResults/
+packages/
+*.nupkg
+
+# ====== Frontend ======
+node_modules/
+dist/
+*.local
+.env.local
+.env.*.local
+
+# ====== Logs ======
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ====== Backend runtime ======
+backend/AieasyPlm.Api/bin/work_config.json
+backend/AieasyPlm.Api/Uploads/
+
+# ====== Database dumps (contain data + credentials) ======
+Dump*.sql
+
+# ====== Deploy package output (compiled binaries + secrets) ======
+AIEasyPLMSvr/
+
+# ====== Temp ======
+tmp/
+temp/
+*.tmp
+*.temp

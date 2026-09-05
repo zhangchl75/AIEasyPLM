@@ -14,25 +14,36 @@ public class PTASKController : ControllerBase
     private readonly PlmDbContext _ctx;
     public PTASKController(PlmDbContext ctx) => _ctx = ctx;
 
-    // 获取当前用户的任务列表
+    // 获取任务列表（支持 user 模式和管理员 taskClass 模式）
     [HttpGet]
     public async Task<ApiResponse<object>> GetPaged(
         [FromQuery] int page=1, [FromQuery] int pageSize=50,
         [FromQuery] string? keyword=null, [FromQuery] string? state=null,
+        [FromQuery] string? taskClass=null,
         [FromQuery] bool? isComplete=null)
     {
         var userName = User.FindFirst("Account")?.Value ?? "";
         var q = _ctx.PTASK.AsQueryable();
 
-        // 过滤当前用户相关的任务（Receiver/Sender/Creator/ToReporter）
-        q = q.Where(x =>
-            x.Receiver == userName || x.Sender == userName ||
-            x.Creator == userName || x.ToReporter == userName);
-
-        if (isComplete.HasValue)
-            q = q.Where(x => (x.IsComplete ?? false) == isComplete.Value);
+        // taskClass 模式：管理员查看指定分类的全部任务，不过滤用户
+        if (!string.IsNullOrEmpty(taskClass))
+        {
+            q = q.Where(x => x.TaskClass == taskClass);
+            if (isComplete.HasValue)
+                q = q.Where(x => (x.IsComplete ?? false) == isComplete.Value);
+        }
         else
-            q = q.Where(x => !(x.IsComplete ?? false));
+        {
+            // 过滤当前用户相关的任务（Receiver/Sender/Creator/ToReporter）
+            q = q.Where(x =>
+                x.Receiver == userName || x.Sender == userName ||
+                x.Creator == userName || x.ToReporter == userName);
+
+            if (isComplete.HasValue)
+                q = q.Where(x => (x.IsComplete ?? false) == isComplete.Value);
+            else
+                q = q.Where(x => !(x.IsComplete ?? false));
+        }
 
         if (!string.IsNullOrEmpty(state))
             q = q.Where(x => x.State == state);

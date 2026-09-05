@@ -1,0 +1,49 @@
+工作区名称
+——————————————————————————————————————————
+XXXXX(文件名)
+ 对象名称|对象编号|对象分类|对象版本|对象状态|工作状态|存放位置（已创建的文档 ）            listview
+                                                                                          （已创建的零部件）
+——————————————————————————————————————————
+
+创建文档：1 创建PDDFL主表数据 2 创建PDDVE数据（Version 起始版本A1.0  ）
+前端显示： 对象名称|对象编号|对象分类|对象版本|对象状态|工作状态|存放位置
+                PDDFL.filename|PDDFL.fileno|PDDFL.fileclasscode(从DDCL转中文)|PDDVE.VERSION(MAX)|PDDFL.CHECKOUTSTATUS(false:检入 true：检出 )
+创建零部件规则：1 创建PDMAT主表数据 2 创建PDMVE数据（Version 起始版本A1.0  ）3 创建PDPTD数据 添加关联（将当前文件所创建文档对象的最新版关联到创建的PDMAT版本上 使用PDMATID PDMATVERSION 和PDDFLID PDDFLVERSION，如没有文档对象则提示先创建文档对象）4 通过PDPTD的关联关系查询该文件是否创建了相关零件 5 依据文件的扩展名在表DDTP中查询TypeFlag=1 如条件不成立则提示该类型文件不能创建零部件
+前端显示： 对象名称|对象编号|对象分类|对象版本|对象状态|工作状态|存放位置
+                PDMAT.INAME|PDMAT.ICODE|PDMAT.ITYPE(从ADIC转中文)|PDMVE.VERSION(MAX)|PDMAT.CHECKOUTSTATUS(false:检入 true：检出 )
+
+ objectType 字段（'DDFL' 或 'PDMAT'）改为 objectClass 字段（'PDDFL'(有变动) 或 'PDMAT'）原来的"对象分类" 列 保留 取值规则为 PDDFL.fileclasscode(从DDCL转中文) 和PDMAT.ITYPE(从ADIC转中文)，创建图档时将PDMWORK.DocumentClass 写入PDDFL.fileclasscode,PDMWORK.StorePosition写入PDDFL.DirCode  创建零部件时将PDMWORK.PartClass 写入PDMAT.ITYPE,,PDMWORK.StorePosition写入PDMAT.DirCode
+
+PDDVE新增页面中的数据结构
+PDDFLId int 新增页面中保存获得的PDDFL的ID
+Version varchar(20)  "A1.0"
+FileName varchar(255) 新增页面中选择的文件名包含扩展名
+State varchar(255) "PDM_STATE1"
+LastWriteTime datetime 
+FileThumbnail longblob 新增页面中选择的文件的缩略图
+FileContent longblob 新增页面中选择的文件的二进制数据
+FileSize int  选择的文件的大小
+CreateDate datetime 系统当前的时间
+Creator varchar(255) 当前的用户
+Remark varchar(255
+
+PDDFL PDDVE 两个表如果版本表保存失败要回滚主表数据 保存成功要在 pddirobj 表中新建一条记录
+PDDIRId int 产品库页面右侧选中节点的ID
+ObjectClass varchar(45) 表名的大写“PDDFL”
+ObjectId int 新增页面中新建的 PDDFL 的ID
+ObjectVersion varchar(45) "A1.0"
+CreateDate datetime 当前系统的时间
+Creator varchar(45) 当前的账号
+
+
+ 在 成品库 详情页列表 的右侧 添加操作栏 添加详细按钮 参照 就代码
+  F:\Code\AIEasyPlm\winformplm\winformplm\ChrERP.DMS\PDM\PDMDetailInfoForm.cs的结构和逻辑 添加 产品库对象的 详细模块
+  我在 后台数据库 添加了表 PDBOM 此表是 详细模块中 对应的产品结构表 请在后台服务 增加相关的接口和ACLN配置数据
+在新增关联对象的弹窗中如果对象类型为零部件,零部件和零部件版本两个字段设为只读,自动填入对象的相关内容(零部件版本字段内容取该对象的ObjectVersion)
+ 只读为页面级别不要更改ACLN配置
+文档字段旁添加选择按钮从PDDFL中选择数据不可手工编辑,文档字段选择之后 文档版本 字段采用列表自动加载该文档的所有版本默认选择最新版本
+如对象为对象类型为文档,则将上述的内容调换,关联类型字段列表取值为ADIC DICCLASS="关联对象类型" 选择对象列表要排除已存在的关联对象
+
+点击 更新属性 提示未找到可更新的属性映射，请检查： 1. 是否已导入结构文件 2. PDCNT 是否配置了该文件类型的属性映射 3. ACLN 列名配置是否正确  结构文件目录 为固定目录 【workdir】+[Id]+\DocumentStructure\Structure.txt, 映射取值  文档类型：select FileAttr,DocAttr(PDDFL表) from pdcnt where FileType =[文档对象名称的扩展名（无.）]  零部件类型 select FileAttr,PartAttr(PDMAT表),PartVerAttr（PDMVE表） from pdcnt where FileType =[零部件关联对象名称的扩展名（无.）]
+
+在结构文件每一行例如“3025标线机,SLDASM&3025标线机.SLDASM&F:\NBHS。。。” 用“&” 分割 0：【产品名称】,【父子关系(一级.二级.三级)】1：文件名称（对应文档名称） 2：文件路径  3 ：文件属性“|”分割 得出 【属性名称】：【属性值】

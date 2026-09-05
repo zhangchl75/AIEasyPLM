@@ -1,0 +1,13 @@
+{
+  "PDMAT": {
+    "C1": "SW-Material",
+    "C2": "SW-Mass",
+    "C3": "Description",
+    "C4": "Number",
+    "C5": "Author"
+  },
+  "PDDFL": {
+    "C1": "SW-LastSavedBy",
+    "C2": "SW-FileSize"
+  }
+}

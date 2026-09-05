@@ -16,4 +16,12 @@ public interface IACLNRepository : IBaseRepository<ACLN>
 public interface IADICRepository : IBaseRepository<ADIC>
 {
     Task<List<ADIC>> GetByDicClassAsync(string dicClass);
+    Task<(List<ADIC> Items, int Total)> GetPagedOrderedAsync(int page, int pageSize, System.Linq.Expressions.Expression<Func<ADIC, bool>>? predicate = null);
+    Task<int> GetMaxLinesNoAsync(string dicClass);
+}
+
+public interface IADICSRepository : IBaseRepository<ADICS>
+{
+    Task<List<ADICS>> GetByDicClassAsync(string dicClass);
+    Task<(List<ADICS> Items, int Total)> GetPagedOrderedAsync(int page, int pageSize, System.Linq.Expressions.Expression<Func<ADICS, bool>>? predicate = null);
 }

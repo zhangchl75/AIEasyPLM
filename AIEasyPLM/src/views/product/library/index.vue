@@ -14,7 +14,7 @@
 
     <el-card shadow="never">
       <div class="flex justify-between items-center mb-4">
-        <div class="text-lg font-medium">产品库</div>
+        <div class="text-lg font-medium">{{ pageTitle }}</div>
         <div class="flex gap-2">
           <el-button type="primary" @click="handleCreate">新增</el-button>
           <el-button type="danger" :disabled="selectedRows.length===0" @click="handleBatchDelete">批量删除</el-button>
@@ -77,14 +77,17 @@
 defineOptions({ name: "ProductLibrary" });
 import { ref, reactive, computed, onMounted } from "vue";
 import { ElMessage, ElMessageBox, type FormInstance } from "element-plus";
-import { useRouter } from "vue-router";
+import { useRouter, useRoute } from "vue-router";
 import { storageLocal } from "@pureadmin/utils";
 import { http } from "@/utils/http";
 import { camelName, toCamelKeys } from "@/utils/camelCase";
 import ReColumnSetting from "@/components/ReColumnSetting/index.vue";
 import { getTableConfig, getPddirList, createPddir, updatePddir, deletePddir, type PddirDto } from "@/api/pddir";
 
+const props = defineProps<{ folderType?: string }>();
 const router = useRouter();
+const route = useRoute();
+const pageTitle = computed(() => (route.meta.title as string) || "产品库");
 const loading = ref(false);
 const tableData = ref<PddirDto[]>([]);
 const selectedRows = ref<PddirDto[]>([]);
@@ -129,7 +132,7 @@ async function loadTableConfig() {
 async function fetchData() {
   loading.value = true;
   try {
-    const res = await getPddirList({ page: pagination.page, pageSize: pagination.pageSize, keyword: filter.keyword || undefined, folderType: "PDM_FOLDERTYPE1" } as any);
+    const res = await getPddirList({ page: pagination.page, pageSize: pagination.pageSize, keyword: filter.keyword || undefined, folderType: props.folderType || "PDM_FOLDERTYPE1" } as any);
     if (res.code === 200) { tableData.value = (res.data.items||[]).map(toCamelKeys); pagination.total = res.data.total; }
   } finally { loading.value = false; }
 }
@@ -142,7 +145,7 @@ function handleReset() { filter.keyword = ""; handleSearch(); }
 const dialogVisible = ref(false); const isEdit = ref(false); const submitLoading = ref(false);
 const formRef = ref<FormInstance>(); const editingId = ref(0);
 const editFields = ref<any[]>([]);
-const initForm = (): any => ({ dirCode: "", dirName: "", description: "", pId: null, folderType: "PDM_FOLDERTYPE1", owner: currentAccount, isSystem: false, remark: "" });
+const initForm = (): any => ({ dirCode: "", dirName: "", description: "", pId: null, folderType: props.folderType || "PDM_FOLDERTYPE1", owner: currentAccount, isSystem: false, remark: "" });
 const form = reactive<any>(initForm());
 
 function editRules(f: any) { return f.isnotnull ? [{ required: true, message: f.chname + "不能为空", trigger: "blur" }] : []; }

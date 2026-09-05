@@ -30,6 +30,35 @@ public class AuthController : ControllerBase
         return ApiResponse<LoginResultDto>.Ok(result);
     }
 
+    /// <summary>刷新 Token（使用 refresh token 获取新的 access token）</summary>
+    [HttpPost("refresh-token")]
+    [AllowAnonymous]
+    public ApiResponse<LoginResultDto> RefreshToken([FromBody] RefreshTokenDto dto)
+    {
+        var jwtHelper = HttpContext.RequestServices.GetRequiredService<AieasyPlm.Infrastructure.Auth.JwtHelper>();
+        var principal = jwtHelper.ValidateToken(dto.RefreshToken);
+        if (principal == null)
+            return ApiResponse<LoginResultDto>.Fail("Invalid or expired refresh token", 401);
+
+        var tokenType = principal.FindFirst("tokenType")?.Value;
+        if (tokenType != "refresh")
+            return ApiResponse<LoginResultDto>.Fail("Not a refresh token", 401);
+
+        var account = principal.FindFirst("Account")?.Value ?? "";
+        var userGroup = principal.FindFirst("UserGroup")?.Value ?? "";
+
+        var newToken = jwtHelper.GenerateToken(account, userGroup);
+        var newRefreshToken = jwtHelper.GenerateRefreshToken(account, userGroup);
+
+        return ApiResponse<LoginResultDto>.Ok(new LoginResultDto
+        {
+            Token = newToken,
+            RefreshToken = newRefreshToken,
+            Account = account,
+            UserGroup = userGroup
+        });
+    }
+
     [Authorize]
     [HttpPost("change-pwd")]
     public async Task<ApiResponse<object>> ChangePwd([FromBody] ChangePwdDto dto)
@@ -69,4 +98,5 @@ public class AuthController : ControllerBase
 
 public class ChangePwdDto { public string OldPwd { get; set; } = ""; public string NewPwd { get; set; } = ""; }
 public class SignDto { public string? SignPic { get; set; } public string? CADSignPic { get; set; } }
+public class RefreshTokenDto { public string RefreshToken { get; set; } = ""; }
 

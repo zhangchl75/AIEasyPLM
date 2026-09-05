@@ -182,7 +182,7 @@ public class ACLNController : ControllerBase
     }
 
     /// <summary>
-    /// Import column definitions from MySQL table directly
+    /// Import column definitions from PostgreSQL table directly
     /// </summary>
     [AllowAnonymous]
     [HttpGet("import-columns")]
@@ -196,7 +196,7 @@ public class ACLNController : ControllerBase
         var existingSet = new HashSet<string>(existingCols.Where(c => c != null).Select(c => c!.ToLower()));
 
         using var cmd = _ctx.Database.GetDbConnection().CreateCommand();
-        cmd.CommandText = "SELECT COLUMN_NAME, DATA_TYPE, COLUMN_COMMENT FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA='AIPLM' AND TABLE_NAME=@t ORDER BY ORDINAL_POSITION";
+        cmd.CommandText = "SELECT c.column_name, c.data_type, col_description((c.table_schema||'.'||c.table_name)::regclass, c.ordinal_position) FROM information_schema.columns c WHERE c.table_schema='public' AND c.table_name=LOWER(@t) ORDER BY c.ordinal_position";
         var p = cmd.CreateParameter();
         p.ParameterName = "@t";
         p.Value = tableName;
@@ -205,11 +205,6 @@ public class ACLNController : ControllerBase
         if (cmd.Connection is null) throw new InvalidOperationException("Database connection is null.");
         if (cmd.Connection.State != ConnectionState.Open)
             await cmd.Connection.OpenAsync();
-
-        // ensure utf8mb4 for Chinese comments in INFORMATION_SCHEMA
-        using var setNames = cmd.Connection.CreateCommand();
-        setNames.CommandText = "SET NAMES utf8mb4";
-        await setNames.ExecuteNonQueryAsync();
 
         var cols = new List<ACLN>();
         using var reader = await cmd.ExecuteReaderAsync();
@@ -249,7 +244,7 @@ public class ACLNController : ControllerBase
     public async Task<ApiResponse<object>> CleanOrphans([FromQuery] string tableName)
     {
         using var cmd = _ctx.Database.GetDbConnection().CreateCommand();
-        cmd.CommandText = "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA='AIPLM' AND TABLE_NAME=@t";
+        cmd.CommandText = "SELECT c.column_name FROM information_schema.columns c WHERE c.table_schema='public' AND c.table_name=LOWER(@t)";
         var p = cmd.CreateParameter();
         p.ParameterName = "@t";
         p.Value = tableName;

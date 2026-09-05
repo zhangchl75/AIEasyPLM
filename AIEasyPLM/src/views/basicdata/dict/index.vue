@@ -29,13 +29,13 @@
       <el-table v-loading="loading" :data="tableData" border stripe @selection-change="handleSelectionChange">
         <el-table-column type="selection" width="45" fixed="left" />
         <el-table-column type="index" label="#" width="50" fixed="left" />
-        <el-table-column v-for="col in visibleColumns" :key="col.columnName" :prop="col.columnName"
+        <el-table-column v-for="col in visibleColumns" :key="col.columnName" :prop="camelName(col.columnName)"
           :label="col.chName" :min-width="col.colWidth||80" show-overflow-tooltip>
           <template #default="{ row }">
             <el-tag v-if="col.columnName==='isDefault'" :type="row.isDefault?'success':'info'" size="small">{{ row.isDefault?'是':'否' }}</el-tag>
             <el-tag v-else-if="col.columnName==='isUse'" :type="row.isUse?'success':'danger'" size="small">{{ row.isUse?'是':'否' }}</el-tag>
             <el-tag v-else-if="col.columnName==='isSystem'" :type="row.isSystem?'warning':'info'" size="small">{{ row.isSystem?'是':'否' }}</el-tag>
-            <span v-else>{{ row[col.columnName] ?? '' }}</span>
+            <span v-else>{{ row[camelName(col.columnName)] ?? '' }}</span>
           </template>
         </el-table-column>
         <el-table-column label="操作" width="140" fixed="right">
@@ -69,21 +69,8 @@
       </template>
     </el-dialog>
 
-    <!-- Column Setting - switch-based (same as form setting) -->
-    <el-dialog v-model="showColumnSetting" title="列设置 — 数据字典(ADIC)" width="600px" @open="loadColSettingData">
-      <p class="mb-3">共 {{ colSettingData.length }} 条</p>
-      <el-table :data="colSettingData" border stripe size="small">
-        <el-table-column type="index" width="50" />
-        <el-table-column prop="columnname" label="列名" width="160" />
-        <el-table-column prop="chname" label="中文名" width="130" />
-        <el-table-column prop="isvisable" label="表单显示" width="100">
-          <template #default="{ row }">
-            <el-switch v-model="row.isvisable" @change="toggleColumnVisible(row)" size="small" />
-          </template>
-        </el-table-column>
-      </el-table>
-      <template #footer><el-button @click="showColumnSetting=false">关闭</el-button></template>
-    </el-dialog>
+    <!-- Column Setting (shared component) -->
+    <ReColumnSetting v-model:visible="showColumnSetting" api-prefix="/api/ADIC" @changed="onColSettingChanged" />
   </div>
 </template>
 
@@ -92,7 +79,9 @@ defineOptions({ name: "DataDict" });
 import { ref, reactive, computed, onMounted } from "vue";
 import { ElMessage, ElMessageBox, type FormInstance } from "element-plus";
 import { http } from "@/utils/http";
+import { camelName } from "@/utils/camelCase";
 import { getTableConfig as getAdicTableConfig, getAdicList, getAdicClasses, createAdic, updateAdic, deleteAdic, type AdicDto } from "@/api/adic";
+import ReColumnSetting from "@/components/ReColumnSetting/index.vue";
 
 // Column config
 const tableConfig = ref<any[]>([]);
@@ -141,7 +130,7 @@ async function loadEditFields() {
   const r = await getAdicTableConfig();
   if (r.code === 200) {
     editFields.value = (r.data.columns||[]).sort((a:any,b:any)=>(a.displayIndex||0)-(b.displayIndex||0)).map((c:any)=>({
-      ...c, columnname: c.columnName, chname: c.chName, isreadonly: c.isReadonly, isNotNull: c.isNotNull || false,
+      ...c, columnname: camelName(c.columnName), chname: c.chName, isreadonly: c.isReadonly, isNotNull: c.isNotNull || false,
       fieldType: boolFields.has(c.columnName) ? 'bool' : intFields.has(c.columnName) ? 'int' : 'text'
     }));
   }
@@ -169,17 +158,9 @@ async function handleBatchDelete() {
   ElMessage.success("删除成功"); selectedRows.value = []; fetchData(); loadClasses();
 }
 
-// Column Setting (same as form setting)
+// Column Setting (shared component)
 const showColumnSetting = ref(false);
-const colSettingData = ref<any[]>([]);
-async function loadColSettingData() {
-  const r = await http.get<any>("/api/ACLN?pageSize=500&tableName=ADIC");
-  if (r.code === 200) colSettingData.value = r.data.items || [];
-}
-async function toggleColumnVisible(col: any) {
-  await http.request("put", `/api/ACLN/${col.id}`, { data: col });
-  loadTableConfig(); fetchData();
-}
+function onColSettingChanged() { loadTableConfig(); fetchData(); }
 
 onMounted(() => { loadTableConfig(); loadClasses(); fetchData(); });
 </script>

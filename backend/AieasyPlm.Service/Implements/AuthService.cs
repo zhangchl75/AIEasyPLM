@@ -25,10 +25,12 @@ public class AuthService : IAuthService
         if (user.Pwd != dto.Password) return null;
 
         var token = _jwtHelper.GenerateToken(user.Account, user.UserGroup ?? "UserNorm");
+        var refreshToken = _jwtHelper.GenerateRefreshToken(user.Account, user.UserGroup ?? "UserNorm");
 
         return new LoginResultDto
         {
             Token = token,
+            RefreshToken = refreshToken,
             Account = user.Account,
             AccountName = user.AccountName,
             UserGroup = user.UserGroup

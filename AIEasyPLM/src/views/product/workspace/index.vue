@@ -17,7 +17,6 @@
         <div class="flex gap-2">
           <el-button type="primary" @click="handleCreate">新增</el-button>
           <el-button type="danger" :disabled="selectedRows.length===0" @click="handleBatchDelete">批量删除</el-button>
-          <el-button @click="showWorkSetting=true">工作区设置</el-button>
           <el-button @click="showColSetting=true">列设置</el-button>
         </div>
       </div>
@@ -87,22 +86,6 @@
       <template #footer><el-button @click="detailVisible=false">关闭</el-button></template>
     </el-dialog>
 
-    <!-- Work Setting Dialog -->
-    <el-dialog v-model="showWorkSetting" title="工作区设置" width="500px">
-      <el-form label-width="100px">
-        <el-form-item label="根目录路径">
-          <el-input v-model="workRootPath" placeholder="例如：D:\PLMWorkSpace" />
-        </el-form-item>
-        <el-form-item label="完整路径预览">
-          <el-input :model-value="fullWorkPath" disabled />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="showWorkSetting=false">取消</el-button>
-        <el-button type="primary" @click="saveWorkSetting">保存</el-button>
-      </template>
-    </el-dialog>
-
     <!-- Column Setting -->
     <el-dialog v-model="showColSetting" title="列设置" width="600px" @open="loadColSetting">
       <el-table :data="colSettingData" border stripe size="small">
@@ -137,20 +120,8 @@ const formRef=ref<FormInstance>(); const editingId=ref(0);
 const currentAccount=storageLocal().getItem<any>("user-info")?.username??"";
 const currentAccountName=storageLocal().getItem<any>("user-info")?.nickname??"";
 const todayStr=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'T00:00:00';};
-// 工作区根路径配置
-const showWorkSetting=ref(false);
-const workRootPath=ref('');
-const fullWorkPath=computed(()=>workRootPath.value?workRootPath.value+'\\'+currentAccount:'');
-async function loadWorkConfig(){
-  const r=await http.get<any>("/api/WorkConfig");
-  if(r) workRootPath.value=r.rootPath||'';
-}
-async function saveWorkSetting(){
-  await http.request("post","/api/WorkConfig",{data:{rootPath:workRootPath.value}});
-  showWorkSetting.value=false;ElMessage.success('保存成功');
-}
 
-const initForm=():any=>({workName:"",objectId:null,objectVer:"",objectClass:"",documentClass:"",partClass:"",workDir:fullWorkPath.value,storePosition:"",workPosition:"",remark:"",state:"1",creator:currentAccountName,createDate:todayStr()});
+const initForm=():any=>({workName:"",objectId:null,objectVer:"",objectClass:"",documentClass:"",partClass:"",storePosition:"",workPosition:"",remark:"",state:"1",creator:currentAccountName,createDate:todayStr()});
 const form=reactive<any>(initForm());
 const colDateFields=new Set(['createDate']);
 const editFields=ref<any[]>([]);
@@ -206,13 +177,18 @@ async function fetchData(){
   try{
     const r=await http.get<any>("/api/PDMWORK",{params:{page:pagination.page,pageSize:pagination.pageSize,keyword:filter.keyword||undefined}});
     if(r.code===200){tableData.value=r.data.items||[];pagination.total=r.data.total;}
+    else{ElMessage.error(r.message||'加载失败');tableData.value=[];pagination.total=0;}
+  }catch(e:any){
+    console.error('工作区列表加载失败:',e);
+    ElMessage.error('加载工作区列表失败: '+(e?.response?.data?.message||e?.message||'网络错误'));
+    tableData.value=[];pagination.total=0;
   }finally{loading.value=false;}
 }
 function handleSearch(){pagination.page=1;fetchData();}
 function handlePageChange(){fetchData();}
 function handleSizeChange(){pagination.page=1;fetchData();}
 function handleReset(){filter.keyword="";handleSearch();}
-function handleCreate(){if(!workRootPath.value){ElMessage.warning('请先设置工作区路径');showWorkSetting.value=true;return;}isEdit.value=false;Object.assign(form,initForm());dialogVisible.value=true;}
+function handleCreate(){isEdit.value=false;Object.assign(form,initForm());dialogVisible.value=true;}
 function handleEdit(row:any){isEdit.value=true;editingId.value=row.id;Object.assign(form,row);if(row.creator)form.creator=userNameMap.value[row.creator]||row.creator;dialogVisible.value=true;}
 function resetForm(){formRef.value?.resetFields();}
 async function handleSubmit(){
@@ -243,7 +219,7 @@ async function loadColSetting(){
   if(r.code===200) colSettingData.value=r.data.items||[];
 }
 async function toggleCol(col:any){await http.request("put",`/api/ACLN/${col.id}`,{data:col});loadTableConfig();}
-onMounted(()=>{loadTableConfig();loadDictionaries();loadWorkConfig();fetchData();});
+onMounted(()=>{loadTableConfig();loadDictionaries();fetchData();});
 </script>
 
 <style scoped>

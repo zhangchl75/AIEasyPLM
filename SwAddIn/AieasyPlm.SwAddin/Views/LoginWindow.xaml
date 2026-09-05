@@ -1,0 +1,49 @@
+<Window x:Class="AieasyPlm.SwAddin.Views.LoginWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="登录 AIEasyPLM" Width="380" Height="350"
+        WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
+        WindowStyle="SingleBorderWindow">
+    <Grid Margin="24,20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- 标题 -->
+        <TextBlock Grid.Row="0" Text="登录 PLM" FontWeight="Bold"
+                   FontSize="16" Margin="0,0,0,14" />
+
+        <!-- 服务器地址 -->
+        <TextBlock Grid.Row="1" Text="服务器地址" FontSize="12" Margin="0,0,0,4" />
+        <TextBox x:Name="ServerUrl" Grid.Row="2" Height="30"
+                 VerticalContentAlignment="Center" Margin="0,0,0,10" />
+
+        <!-- 账号 -->
+        <TextBlock Grid.Row="3" Text="账号" FontSize="12" Margin="0,0,0,4" />
+        <TextBox x:Name="Account" Grid.Row="4" Height="30"
+                 VerticalContentAlignment="Center" Margin="0,0,0,10" />
+
+        <!-- 密码 -->
+        <TextBlock Grid.Row="5" Text="密码" FontSize="12" Margin="0,0,0,4" />
+        <PasswordBox x:Name="Password" Grid.Row="6" Height="30"
+                     VerticalContentAlignment="Center" Margin="0,0,0,12" />
+
+        <!-- 登录按钮 -->
+        <Button Grid.Row="7" Content="登  录" Height="38" FontSize="14" FontWeight="Bold"
+                Background="#1E40AF" Foreground="White" BorderThickness="0"
+                Click="OnLoginClick" />
+
+        <!-- 状态 -->
+        <TextBlock x:Name="StatusText" Grid.Row="8"
+                   FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"
+                   HorizontalAlignment="Center" />
+    </Grid>
+</Window>

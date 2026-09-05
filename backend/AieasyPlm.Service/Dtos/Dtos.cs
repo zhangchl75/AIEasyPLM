@@ -77,6 +77,7 @@ public class LoginDto
 public class LoginResultDto
 {
     public string Token { get; set; } = null!;
+    public string? RefreshToken { get; set; }
     public string Account { get; set; } = null!;
     public string? AccountName { get; set; }
     public string? UserGroup { get; set; }
@@ -105,4 +106,62 @@ public class ApiResponse<T>
 
     public static ApiResponse<T> Ok(T data) => new() { Code = 200, Data = data };
     public static ApiResponse<T> Fail(string msg, int code = 400) => new() { Code = code, Message = msg };
+}
+
+/// <summary>前端计算好的字段更新项</summary>
+public class FieldUpdateDto
+{
+    public string Column { get; set; } = "";
+    public string Value { get; set; } = "";
+}
+
+/// <summary>更新属性请求（前端已结合 PDCNT 映射 + Structure 数据计算出字段更新列表）</summary>
+public class UpdatePropertiesDto
+{
+    public string ObjectClass { get; set; } = "";
+    public int ObjectId { get; set; }
+    public List<FieldUpdateDto> Updates { get; set; } = new();
+}
+
+/// <summary>导入结构文件请求</summary>
+public class ImportStructureDto
+{
+    public string Content { get; set; } = "";
+}
+
+public class AsysDto
+{
+    public int Id { get; set; }
+    public int? LinesNo { get; set; }
+    public int? SortNo { get; set; }
+    public string? CateCode { get; set; }
+    public string? GroupName { get; set; }
+    public string? FKey { get; set; }
+    public string? FKeyName { get; set; }
+    public string? FValue { get; set; }
+    public bool? IsRead { get; set; }
+    public bool? IsCheck { get; set; }
+    public string? FDesc { get; set; }
+    public bool? IsVisible { get; set; }
+}
+
+/// <summary>BOM 结构导入节点（递归）</summary>
+public class BomImportNodeDto
+{
+    public string ObjectClass { get; set; } = "";       // PDDFL / PDMAT
+    public string ObjectId { get; set; } = "";           // 对象 ID
+    public string ObjectVersion { get; set; } = "";      // 版本
+    public string ObjectName { get; set; } = "";         // 对象名称（用于匹配）
+    public double Quantity { get; set; } = 1;
+    public string? RelativePath { get; set; }
+    public List<BomImportNodeDto> Children { get; set; } = new();
+}
+
+/// <summary>BOM 批量导入请求</summary>
+public class BomImportRequestDto
+{
+    public string ObjectClass { get; set; } = "";        // 根节点类型
+    public string ObjectId { get; set; } = "";           // 根节点 ID
+    public string ObjectVersion { get; set; } = "";       // 根节点版本
+    public List<BomImportNodeDto> Children { get; set; } = new();
 }

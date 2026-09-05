@@ -16,6 +16,7 @@ const include = [
   "pinyin-pro",
   "sortablejs",
   "@vueuse/core",
+  "@vue-flow/core",
   "@pureadmin/utils",
   "responsive-storage"
 ];

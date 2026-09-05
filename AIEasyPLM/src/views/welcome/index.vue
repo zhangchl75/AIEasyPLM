@@ -53,7 +53,30 @@ async function loadTasks(){
 function urgencyType(v:string){if(!v)return'info';if(v.includes('急'))return'danger';if(v.includes('高'))return'warning';if(v.includes('中'))return'primary';return'info';}
 function stateType(v:string){if(!v)return'info';if(v.includes('STATE7'))return'info';if(v.includes('STATE5'))return'success';if(v.includes('STATE1'))return'danger';return'warning';}
 function goTaskDetail(id:number){router.push({path:"/mywork/taskdetail",query:{id}});}
-onMounted(()=>{loadTasks();});
+
+// 审批流
+const activeWorkTab = ref("tasks");
+const approvals = reactive<{needSign:any[],willSign:any[],currentUser:string}>({needSign:[],willSign:[],currentUser:""});
+const allApprovals = computed(() => [
+  ...approvals.needSign.map((a:any) => ({...a, _type:'needSign'})),
+  ...approvals.willSign.map((a:any) => ({...a, _type:'willSign'})),
+]);
+async function loadApprovals(){
+  try{
+    const r = await http.get<any>("/api/AFLOW/my-approvals");
+    console.log("my-approvals response:", r);
+    if(r.code===200){
+      approvals.currentUser = r.data.currentUser||"";
+      approvals.needSign = r.data.needSign||[];
+      approvals.willSign = r.data.willSign||[];
+      console.log("currentUser:", r.data.currentUser, "needSign:", approvals.needSign.length, "willSign:", approvals.willSign.length, "needSign:", JSON.stringify(approvals.needSign), "willSign:", JSON.stringify(approvals.willSign));
+    }
+  }catch(e){console.error("loadApprovals error:", e); approvals.needSign=[];approvals.willSign=[];}
+}
+function goChangeDetail(objectId:any){
+  router.push({path:"/change/engineering-detail",query:{id:objectId}});
+}
+onMounted(()=>{loadTasks();loadApprovals();});
 
 // 更新的文档（模拟数据）
 const updatedDocs = ref([
@@ -88,36 +111,57 @@ function goMenu(path: string) {
     <el-row :gutter="16">
       <!-- 左侧：任务列表 + 我的检出 -->
       <el-col :span="16">
-        <!-- 任务列表 -->
+        <!-- 任务列表（含审批流页签） -->
         <el-card shadow="never" class="mb-4">
-          <template #header>
-            <div class="flex items-center justify-between">
-              <span class="text-base font-medium">任务列表</span>
-              <el-tag size="small" type="danger">{{ tasks.length }} 项</el-tag>
-            </div>
-          </template>
-          <el-table :data="tasks" size="small" v-if="tasks.length">
-            <el-table-column prop="taskDesc" label="任务描述" show-overflow-tooltip min-width="120" />
-            <el-table-column label="紧急度" width="80">
-              <template #default="{row}">
-                <el-tag size="small" :type="urgencyType(dicMap.taskLevel[row.taskLevel]||row.taskLevel)">{{ dicMap.taskLevel[row.taskLevel]||row.taskLevel }}</el-tag>
+          <el-tabs v-model="activeWorkTab">
+            <el-tab-pane label="任务列表" name="tasks">
+              <el-table :data="tasks" size="small" v-if="tasks.length">
+                <el-table-column prop="taskDesc" label="任务描述" show-overflow-tooltip min-width="120" />
+                <el-table-column label="紧急度" width="80">
+                  <template #default="{row}">
+                    <el-tag size="small" :type="urgencyType(dicMap.taskLevel[row.taskLevel]||row.taskLevel)">{{ dicMap.taskLevel[row.taskLevel]||row.taskLevel }}</el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column label="完成日期" width="110">
+                  <template #default="{row}">{{ row.setCompleteDate?.split('T')[0] }}</template>
+                </el-table-column>
+                <el-table-column label="任务状态" width="100">
+                  <template #default="{row}">
+                    <el-tag size="small" :type="stateType(row.state)">{{ dicMap.state[row.state]||row.state }}</el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column width="70">
+                  <template #default="{row}">
+                    <el-button link type="primary" size="small" @click="goTaskDetail(row.id)">详情</el-button>
+                  </template>
+                </el-table-column>
+              </el-table>
+              <el-empty v-else description="暂无任务" />
+            </el-tab-pane>
+            <el-tab-pane name="approvals">
+              <div v-if="approvals.currentUser" class="text-xs text-gray-400 mb-2">当前账号：{{ approvals.currentUser }}</div>
+              <template #label>
+                <span>审批流 <el-badge :value="approvals.needSign.length" :hidden="!approvals.needSign.length" class="ml-1" /></span>
               </template>
-            </el-table-column>
-            <el-table-column label="完成日期" width="110">
-              <template #default="{row}">{{ row.setCompleteDate?.split('T')[0] }}</template>
-            </el-table-column>
-            <el-table-column label="任务状态" width="100">
-              <template #default="{row}">
-                <el-tag size="small" :type="stateType(row.state)">{{ dicMap.state[row.state]||row.state }}</el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column width="70">
-              <template #default="{row}">
-                <el-button link type="primary" size="small" @click="goTaskDetail(row.id)">详情</el-button>
-              </template>
-            </el-table-column>
-          </el-table>
-          <el-empty v-else description="暂无任务" />
+              <el-table :data="allApprovals" size="small" border v-if="allApprovals.length">
+                <el-table-column prop="flowName" label="流程名称" min-width="120" show-overflow-tooltip />
+                <el-table-column prop="flowDesc" label="流程描述" min-width="160" show-overflow-tooltip />
+                <el-table-column prop="currentNodeName" label="当前节点" width="100" />
+                <el-table-column label="状况" width="100">
+                  <template #default="{row}">
+                    <span v-if="row._type==='needSign'" class="text-red-500 font-medium">需要签署</span>
+                    <span v-else class="text-gray-500">等待签署</span>
+                  </template>
+                </el-table-column>
+                <el-table-column width="80">
+                  <template #default="{row}">
+                    <el-button link type="primary" size="small" @click="goChangeDetail(row.objectId)">查看</el-button>
+                  </template>
+                </el-table-column>
+              </el-table>
+              <el-empty v-else description="暂无审批" />
+            </el-tab-pane>
+          </el-tabs>
         </el-card>
 
         <!-- 我的检出 -->
@@ -185,12 +229,14 @@ function goMenu(path: string) {
 .mt-2 { margin-top: 8px; }
 .mt-1 { margin-top: 4px; }
 .m-0 { margin: 0; }
+.ml-1 { margin-left: 4px; }
 .ml-6 { margin-left: 24px; }
 .text-2xl { font-size: 24px; }
 .text-base { font-size: 16px; }
 .text-sm { font-size: 14px; }
 .text-xs { font-size: 12px; }
 .text-gray-500 { color: #909399; }
+.text-red-500 { color: #f56c6c; }
 .text-right { text-align: right; }
 .font-bold { font-weight: 700; }
 .font-medium { font-weight: 500; }

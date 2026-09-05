@@ -217,7 +217,7 @@ async function handleSubmit(){
 }
 async function handleDelete(row:AclnDto){
   if(row.isNeed){ElMessage.warning("必填字段(IsNeed=1)不允许删除");return;}
-  await ElMessageBox.confirm(`确定删除 "${row.id}"?`,"删除确认",{type:"warning"});
+  await ElMessageBox.confirm(`确定删除 "${row.chname || row.columnname}"?`,"删除确认",{type:"warning"});
   const r=await deleteAcln(row.id);
   if(r.code===200){ElMessage.success("删除成功");fetchData();loadTables();loadSelfConfig();}
   else ElMessage.error(r.message);

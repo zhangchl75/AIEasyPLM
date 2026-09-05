@@ -27,7 +27,7 @@ public class DDCLController : ControllerBase
 
     [AllowAnonymous][HttpGet("table-config")]
     public async Task<ApiResponse<TableConfigDto>> GetTableConfig(){
-        var cols=await _ctx.ACLN.Where(a=>a.tablename=="DDCL").OrderBy(a=>a.displayindex).ToListAsync();
+        var cols=await _ctx.ACLN.Where(a=>a.tablename=="DDCL" && a.isvisable).OrderBy(a=>a.displayindex).ToListAsync();
         return ApiResponse<TableConfigDto>.Ok(new TableConfigDto{TableName="DDCL",Columns=cols.Select(c=>new ColumnConfigDto{ColumnName=ToCamel(c.columnname),ChName=c.chname??c.columnname??"",DisplayIndex=c.displayindex??0,IsVisable=c.isvisable,IsReadonly=c.isreadonly,IsNotNull=c.IsNotNull??false,ColWidth=c.colwidth>0?c.colwidth:120,IsFix=c.isfix}).ToList()});
     }
     private static string ToCamel(string? s)=>string.IsNullOrEmpty(s)?"":JsonNamingPolicy.CamelCase.ConvertName(s);

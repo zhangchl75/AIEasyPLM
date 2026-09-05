@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AieasyPlm.Domain.Entities;
 using AieasyPlm.Repository;
 using AieasyPlm.Service.Dtos;
@@ -84,11 +85,19 @@ public class PDDFLController : ControllerBase
         [FromForm] string? Owner,
         [FromForm] string? DirCode,
         [FromForm] int? PDDIRId,
-        [FromForm] string? Remark)
+        [FromForm] string? Remark,
+        [FromForm] string? ExtraProperties)
     {
         var userName = User.FindFirst("Account")?.Value ?? "";
         if (string.IsNullOrWhiteSpace(FileName) && string.IsNullOrWhiteSpace(FileNo))
             return ApiResponse<object>.Fail("FileName 或 FileNo 至少填写一个", 400);
+
+        // 解析 PDCNT 映射的额外属性
+        Dictionary<string, string>? extraProps = null;
+        if (!string.IsNullOrWhiteSpace(ExtraProperties))
+        {
+            try { extraProps = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(ExtraProperties); } catch { }
+        }
 
         await using var tx = await _ctx.Database.BeginTransactionAsync();
         try
@@ -117,6 +126,33 @@ public class PDDFLController : ControllerBase
 
             _ctx.PDDFL.Add(doc);
             await _ctx.SaveChangesAsync();
+
+            // 1.5 应用 PDCNT 映射的 SW 属性（AllowImportFileAttr=1 时）
+            if (extraProps != null && extraProps.Count > 0)
+            {
+                var validColumns = await _ctx.ACLN
+                    .Where(a => a.tablename == "PDDFL" && a.columnname != null)
+                    .Select(a => a.columnname!)
+                    .ToListAsync();
+                var entry = _ctx.Entry(doc);
+                foreach (var kv in extraProps)
+                {
+                    if (string.IsNullOrEmpty(kv.Value)) continue;
+                    var col = validColumns.FirstOrDefault(c =>
+                        c.Equals(kv.Key, StringComparison.OrdinalIgnoreCase));
+                    if (col == null) continue;
+                    try
+                    {
+                        var prop = entry.Property(col);
+                        if (prop != null && prop.Metadata.ClrType == typeof(string))
+                            prop.CurrentValue = kv.Value;
+                        else if (prop != null)
+                            prop.CurrentValue = Convert.ChangeType(kv.Value, prop.Metadata.ClrType);
+                    }
+                    catch { }
+                }
+                await _ctx.SaveChangesAsync();
+            }
 
             // 2. 创建 PDDVE 版本
             var ver = new PDDVE

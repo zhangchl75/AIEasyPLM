@@ -1,0 +1,101 @@
+<Window x:Class="AieasyPlm.SwAddin.Views.PropertyEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="BOM" Width="1100" Height="650"
+        WindowStartupLocation="CenterScreen"
+        MinWidth="800" MinHeight="420">
+    <Grid Margin="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- 工具栏（横向滚动，确保所有按钮始终可见） -->
+        <Border Grid.Row="0" Padding="4" Background="#F0F0F0" Margin="0,0,0,6">
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="RefreshBtn" Content="🔄 刷新" Width="80" Height="28"
+                            Click="OnRefresh" Margin="0,0,8,0" />
+                    <Button x:Name="SelectAllBtn" Content="☑ 全选" Width="70" Height="28"
+                            Click="OnSelectAll" Margin="0,0,4,0" />
+                    <Button x:Name="DeselectAllBtn" Content="☐ 全不选" Width="70" Height="28"
+                            Click="OnDeselectAll" Margin="0,0,8,0" />
+                    <Separator Width="1" Margin="4,2" Background="#CCC" />
+                    <Button x:Name="ExpandBtn" Content="📂 展开" Width="70" Height="28"
+                            Click="OnExpandAll" Margin="8,0,4,0" />
+                    <Button x:Name="CollapseBtn" Content="📁 折叠" Width="70" Height="28"
+                            Click="OnCollapseAll" Margin="0,0,8,0" />
+                    <Separator Width="1" Margin="4,2" Background="#CCC" />
+                    <Button x:Name="BomCreateBtn" Content="📄 创建文档" Width="85" Height="28"
+                            Click="OnBomCreateDoc" Margin="8,0,4,0"
+                            Background="#2563EB" Foreground="White" BorderThickness="0" />
+                    <Button x:Name="BomCheckInBtn" Content="🔓 检入" Width="70" Height="28"
+                            Click="OnBomCheckIn" Margin="0,0,4,0"
+                            Background="#059669" Foreground="White" BorderThickness="0" />
+                    <Button x:Name="BomCheckOutBtn" Content="🔒 检出" Width="70" Height="28"
+                            Click="OnBomCheckOut" Margin="0,0,4,0"
+                            Background="#D97706" Foreground="White" BorderThickness="0" />
+                    <Button x:Name="BomUndoCheckOutBtn" Content="↩ 撤销检出" Width="85" Height="28"
+                            Click="OnBomUndoCheckOut" Margin="0,0,0,0"
+                            Background="#E11D48" Foreground="White" BorderThickness="0" />
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <!-- 主区域 -->
+        <Border Grid.Row="1" BorderBrush="#CCC" BorderThickness="1">
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- 列头（随横向滚动） -->
+                    <Border Grid.Row="0" Background="#E8ECF0" BorderBrush="#CCC"
+                            BorderThickness="0,0,0,1" Padding="4,3">
+                        <Grid x:Name="HeaderGrid">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="40" />
+                                <ColumnDefinition Width="250" />
+                                <ColumnDefinition Width="60" />
+                            </Grid.ColumnDefinitions>
+                            <CheckBox x:Name="HeaderCheck" Grid.Column="0"
+                                      VerticalAlignment="Center" HorizontalAlignment="Center"
+                                      Click="OnHeaderCheckAll" />
+                            <TextBlock Grid.Column="1" Text="文件名" FontWeight="Bold"
+                                       FontSize="12" VerticalAlignment="Center" Margin="4,0,0,0" />
+                            <TextBlock Grid.Column="2" Text="数量" FontWeight="Bold"
+                                       FontSize="12" VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+
+                    <!-- 列表（关闭自身横向滚动，仅纵向滚动） -->
+                    <ListBox Grid.Row="1" x:Name="PropList" FontSize="12"
+                             BorderThickness="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             VirtualizingStackPanel.IsVirtualizing="True">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Padding" Value="0"/>
+                                <Setter Property="Margin" Value="0"/>
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                    </ListBox>
+                </Grid>
+            </ScrollViewer>
+        </Border>
+
+        <!-- 状态栏 -->
+        <Border Grid.Row="2" Padding="4" Background="#F0F0F0" Margin="0,6,0,0">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="StatusText" Text="就绪" FontSize="11" Foreground="#555" />
+                <TextBlock x:Name="CountText" Text="" FontSize="11"
+                           Foreground="#888" Margin="20,0,0,0" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

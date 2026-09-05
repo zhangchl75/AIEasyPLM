@@ -12,14 +12,19 @@ using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// 注册 GBK 等编码支持（读取 SolidWorks 生成的 ANSI 编码文件）
+System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+
 // Load connection string from separate file (gitignored, contains password)
 builder.Configuration.AddJsonFile("dbconfig.json", optional: true, reloadOnChange: true);
 
 // ================== Database ==================
+// PostgreSQL: 库中日期列为 timestamp without time zone，启用 legacy 行为使 DateTime 直接映射（无 UTC Kind 限制）
+AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+builder.Host.UseWindowsService();
 builder.Services.AddDbContext<PlmDbContext>(options =>
-    options.UseMySql(
-        builder.Configuration.GetConnectionString("DefaultConnection"),
-        ServerVersion.AutoDetect(builder.Configuration.GetConnectionString("DefaultConnection"))
+    options.UseNpgsql(
+        builder.Configuration.GetConnectionString("DefaultConnection")
     ));
 
 // ================== AutoMapper ==================
@@ -47,11 +52,22 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 builder.Services.AddScoped<IAUSRRepository, AUSRRepository>();
 builder.Services.AddScoped<IACLNRepository, ACLNRepository>();
 builder.Services.AddScoped<IADICRepository, ADICRepository>();
+builder.Services.AddScoped<IADICSRepository, ADICSRepository>();
 
 // ================== DI - Service ==================
 builder.Services.AddScoped<IAUSRService, AUSRService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IADICService, ADICService>();
+builder.Services.AddScoped<IADICSService, ADICSService>();
+
+// ================== DI - MinIO ==================
+builder.Services.AddScoped<AieasyPlm.Domain.Interfaces.IMinioService, AieasyPlm.Infrastructure.Storage.MinioService>();
+
+// ================== DI - HttpClient (for AiController) ==================
+builder.Services.AddHttpClient<AieasyPlm.Api.Controllers.AiController>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(120);
+});
 
 // ================== Controllers ==================
 builder.Services.AddControllers()
@@ -98,8 +114,20 @@ builder.Services.AddCors(options =>
     {
         policy.SetIsOriginAllowed(origin =>
         {
-            var uri = new Uri(origin);
-            return uri.Host == "localhost" || uri.Host == "127.0.0.1";
+            // 允许 localhost、127.0.0.1 及内网 IP（支持 SolidWorks 客户端从其他机器访问）
+            if (Uri.TryCreate(origin, UriKind.Absolute, out var uri))
+            {
+                if (uri.Host == "localhost" || uri.Host == "127.0.0.1") return true;
+                // 允许内网 IP: 10.x, 172.16-31.x, 192.168.x
+                if (uri.Host.StartsWith("10.") || uri.Host.StartsWith("192.168.")) return true;
+                if (uri.Host.StartsWith("172."))
+                {
+                    var parts = uri.Host.Split('.');
+                    if (parts.Length >= 2 && int.TryParse(parts[1], out var seg))
+                        return seg >= 16 && seg <= 31;
+                }
+            }
+            return false;
         })
         .AllowAnyHeader()
         .AllowAnyMethod()
